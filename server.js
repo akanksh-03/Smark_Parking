@@ -1,83 +1,97 @@
-
 require("dotenv").config();
 
-const express = require("express");
 const session = require("express-session");
-const path = require("path");
+const MySQLStore = require("express-mysql-session")(session);
+const db = require("./src/config/db");
+const { checkDatabaseReadiness } = require("./src/config/db");
+const { createApp } = require("./src/app");
 
-const authRoutes = require("./src/routes/auth.routes");
-const parkingRoutes = require("./src/routes/parking.routes");
-const bookingRoutes = require("./src/routes/booking.routes");
+const PORT = Number(process.env.PORT || 3000);
+const secret = process.env.SESSION_SECRET;
 
-const app = express();
-const PORT = process.env.PORT || 3000;
-
-const adminRoutes = require("./src/routes/admin.routes");
-// Check session secret
-if (!process.env.SESSION_SECRET) {
-    throw new Error("SESSION_SECRET is missing from .env");
+if (!secret || secret.length < 32 || secret === "replace_with_a_64_char_random_hex_secret") {
+    throw new Error("SESSION_SECRET must be set to a strong random string of at least 32 characters.");
 }
 
-// Middleware
-app.use(express.json());
-app.use(express.urlencoded({ extended: false }));
-
-// Session configuration
-app.use(session({
-    name: "smartparking.sid",
-    secret: process.env.SESSION_SECRET,
-    resave: false,
-    saveUninitialized: false,
-    cookie: {
-        httpOnly: true,
-        sameSite: "lax",
-        secure: false,
-        maxAge: 2 * 60 * 60 * 1000
-    },
-    rolling: true
-}));
-
-// API Routes
-app.use("/api/auth", authRoutes);
-app.use("/api/parking-lots", parkingRoutes);
-app.use("/api/bookings", bookingRoutes);
-app.use("/api/admin", adminRoutes);
-
-// JSON response for unknown API endpoints
-app.use("/api", (req, res) => {
-    res.status(404).json({
-        message: "API endpoint not found."
+let sessionStore;
+if (process.env.SESSION_STORE !== "memory") {
+    sessionStore = new MySQLStore(
+        {
+            clearExpired: true,
+            checkExpirationInterval: 15 * 60 * 1000,
+            expiration: Number(process.env.SESSION_MAX_AGE_MS || 2 * 60 * 60 * 1000),
+            createDatabaseTable: true,
+            schema: {
+                tableName: "sessions",
+                columnNames: {
+                    session_id: "session_id",
+                    expires: "expires",
+                    data: "data"
+                }
+            }
+        },
+        db
+    );
+    sessionStore.on("error", (err) => {
+        console.error("MySQL session store error:", err.message);
     });
+}
+
+const app = createApp({
+    db,
+    sessionStore,
+    sessionSecret: secret,
+    enableRateLimit: process.env.DISABLE_RATE_LIMIT !== "true"
 });
 
-app.get("/health", async (req, res) => {
-    try {
-        const db = require("./src/config/db");
-        await db.query("SELECT 1");
-        res.json({ status: "ok", database: "connected" });
-    } catch (error) {
-        res.status(503).json({ status: "error", database: "unavailable" });
+const server = app.listen(PORT, async () => {
+    console.log(`HTTP server listening on http://localhost:${PORT} (checking MySQL connectivity...)`);
+
+    const status = await checkDatabaseReadiness(db);
+    if (!status.connected) {
+        console.error(
+            `[DB ERROR] Express started, but MySQL is NOT connected (${process.env.DB_HOST}:${process.env.DB_PORT || 3306}/${process.env.DB_NAME}): ${status.error}. Database-backed endpoints will return 503 until MySQL is reachable.`
+        );
+        return;
     }
+
+    if (!status.ready) {
+        console.warn(
+            `[DB WARN] Connected to MySQL database '${status.database}', but readiness checks failed: ${status.message}`
+        );
+        return;
+    }
+
+    console.log(
+        `[DB READY] Connected to MySQL database '${status.database}' (session time_zone=${status.sessionTimeZone}). Schema & migration ${status.latestMigration} verified.`
+    );
 });
 
-// Frontend static files
-app.use(express.static(path.join(__dirname, "public")));
+let shuttingDown = false;
+async function shutdown(signal) {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`Received ${signal}. Closing server gracefully...`);
 
-// Home page
-app.get("/", (req, res) => {
-    res.redirect("/login.html");
-});
+    const forceTimer = setTimeout(() => {
+        console.error("Forced shutdown after timeout.");
+        process.exit(1);
+    }, 10000);
+    forceTimer.unref();
 
-// Error handling
-app.use((err, req, res, next) => {
-    console.error(err);
+    try {
+        await new Promise((resolve) => server.close(resolve));
+        if (sessionStore && typeof sessionStore.close === "function") {
+            await sessionStore.close();
+        }
+        await db.end();
+        console.log("Shutdown complete.");
+        process.exit(0);
+    } catch (err) {
+        console.error("Error during shutdown:", err.message);
+        process.exit(1);
+    }
+}
 
-    res.status(500).json({
-        message: "Internal server error."
-    });
-});
-
-// Start server
-app.listen(PORT, () => {
-    console.log(`Server running at http://localhost:${PORT}`);
-});
+process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("SIGTERM", () => shutdown("SIGTERM"));

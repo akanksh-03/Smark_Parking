@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Parking — Operator Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="css/app.css" rel="stylesheet">
+</head>
+<body>
+    <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+
+    <div class="sp-shell">
+        <aside id="appSidebar" class="sp-sidebar" aria-label="Operator navigation">
+            <a class="sp-sidebar-brand" href="#overview">
+                <span class="brand-mark-sm">P</span>
+                <span>Smart Parking <small class="sp-sidebar-role">Operator</small></span>
+            </a>
+
+            <nav class="sp-sidebar-nav">
+                <a href="#overview" class="sp-side-link active">Overview</a>
+                <a href="#lots-slots" class="sp-side-link">Assigned Lots &amp; Slots</a>
+                <a href="#bookings" class="sp-side-link">Bookings &amp; Arrivals</a>
+                <a href="#reports" class="sp-side-link">Reports &amp; CSV</a>
+                <a href="#profile" class="sp-side-link">Profile &amp; Security</a>
+            </nav>
+
+            <div class="pt-3 border-top border-light border-opacity-10">
+                <div id="sidebarOperatorName" class="small fw-semibold text-white mb-2">Operator</div>
+                <button id="logoutBtn" type="button" class="btn btn-light btn-sm w-100">Log out</button>
+            </div>
+        </aside>
+
+        <div class="sp-main">
+            <header class="sp-topbar">
+                <div class="d-flex align-items-center gap-2">
+                    <button id="sidebarToggleBtn" type="button" class="btn btn-outline-secondary btn-sm d-lg-none" aria-label="Toggle Menu">Menu</button>
+                    <div>
+                        <div class="eyebrow">OPERATOR WORKSPACE</div>
+                        <h1 id="operatorWelcome" class="h5 fw-bold mb-0">Operations Console</h1>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <button id="refreshAllBtn" type="button" class="btn btn-outline-secondary btn-sm">Refresh</button>
+                    <div class="position-relative">
+                        <button id="notifBtn" type="button" class="btn btn-outline-secondary btn-sm position-relative">
+                            Alerts
+                            <span id="notifBadge" class="notif-badge d-none">0</span>
+                        </button>
+                        <div id="notifPanel" class="sp-card p-3 d-none position-absolute end-0 mt-2 sp-notif-panel">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <strong class="small">Notifications</strong>
+                                <div class="d-flex gap-2">
+                                    <button id="markAllNotifsReadBtn" type="button" class="btn btn-link btn-sm p-0 text-decoration-none">Mark all read</button>
+                                    <button id="closeNotifPanelBtn" type="button" class="btn btn-link btn-sm p-0 text-muted text-decoration-none">Close</button>
+                                </div>
+                            </div>
+                            <div id="notifList"></div>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <main class="sp-content">
+                <div id="operatorNotice" class="d-none mb-3" role="status" aria-live="polite"></div>
+
+                <!-- Overview -->
+                <section id="overview" class="mb-5">
+                    <div class="row g-3">
+                        <div class="col-6 col-md-3">
+                            <div class="sp-stat-card">
+                                <div class="sp-stat-label">Assigned Lots</div>
+                                <div id="opAssignedLots" class="sp-stat-value">0</div>
+                                <div id="opActiveLots" class="sp-stat-sub">0 active</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="sp-stat-card">
+                                <div class="sp-stat-label">Available Spaces Now</div>
+                                <div id="opAvailableSlots" class="sp-stat-value">0</div>
+                                <div id="opOccupiedSlots" class="sp-stat-sub">0 occupied now</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="sp-stat-card">
+                                <div class="sp-stat-label">Today's Bookings</div>
+                                <div id="opTodaysBookings" class="sp-stat-value">0</div>
+                                <div id="opUpcomingBookings" class="sp-stat-sub">0 upcoming</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="sp-stat-card">
+                                <div class="sp-stat-label">Completed / No-Show</div>
+                                <div id="opCompletedBookings" class="sp-stat-value">0</div>
+                                <div id="opNoShowBookings" class="sp-stat-sub">0 no-shows</div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Assigned Lots & Slot Management -->
+                <section id="lots-slots" class="mb-5">
+                    <div class="mb-3">
+                        <span class="eyebrow">ASSIGNED FACILITIES</span>
+                        <h2 class="h4 fw-bold mb-0">Parking Lots &amp; Slots</h2>
+                    </div>
+
+                    <div id="assignedLotsCards" class="row g-3 mb-4">
+                        <div class="col-12"><div class="empty-state">Loading assigned parking lots...</div></div>
+                    </div>
+
+                    <div class="sp-card p-4">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                            <div>
+                                <h3 class="h5 fw-bold mb-0">Slot Management</h3>
+                                <small id="slotPermissionHint" class="text-muted">Select an assigned lot to manage spaces.</small>
+                            </div>
+                            <div class="d-flex gap-2 flex-wrap">
+                                <select id="opLotSelect" class="form-select form-select-sm sp-w-auto" aria-label="Select assigned lot"></select>
+                                <input id="opSlotSearch" type="search" class="form-control form-control-sm sp-filter-sm" placeholder="Search slot...">
+                            </div>
+                        </div>
+
+                        <form id="opAddSlotForm" class="row g-2 align-items-end mb-3 pb-3 border-bottom">
+                            <div class="col-sm-4">
+                                <label class="form-label" for="opNewSlotNumber">New Slot Number</label>
+                                <input id="opNewSlotNumber" type="text" class="form-control form-control-sm" placeholder="e.g. A10" maxlength="20" required>
+                            </div>
+                            <div class="col-sm-4">
+                                <label class="form-label" for="opNewSlotType">Vehicle Type</label>
+                                <select id="opNewSlotType" class="form-select form-select-sm">
+                                    <option value="car">Car</option>
+                                    <option value="bike">Bike</option>
+                                    <option value="ev">EV</option>
+                                </select>
+                            </div>
+                            <div class="col-sm-4">
+                                <button type="submit" class="btn btn-primary btn-sm w-100">Add Slot</button>
+                            </div>
+                        </form>
+                        <div id="opSlotMessage" class="d-none mb-3" role="alert"></div>
+
+                        <div class="sp-table-wrap">
+                            <table class="table table-hover sp-table">
+                                <thead>
+                                    <tr>
+                                        <th>Slot</th>
+                                        <th>Type</th>
+                                        <th>Occupancy</th>
+                                        <th>Upcoming</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="opSlotTableBody">
+                                    <tr><td colspan="6" class="text-center text-muted py-3">Select a lot above.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Bookings & Arrivals -->
+                <section id="bookings" class="mb-5">
+                    <div class="mb-3">
+                        <span class="eyebrow">OPERATIONS</span>
+                        <h2 class="h4 fw-bold mb-0">Assigned Lot Bookings</h2>
+                    </div>
+
+                    <div class="sp-card p-3 mb-3">
+                        <form id="opBookingFilterForm" class="row g-2 align-items-end">
+                            <div class="col-md-3">
+                                <label class="form-label" for="opBookingSearch">Search</label>
+                                <input id="opBookingSearch" type="search" class="form-control form-control-sm" placeholder="ID, vehicle, driver, slot">
+                            </div>
+                            <div class="col-6 col-md-2">
+                                <label class="form-label" for="opBookingLotFilter">Lot</label>
+                                <select id="opBookingLotFilter" class="form-select form-select-sm">
+                                    <option value="">All assigned lots</option>
+                                </select>
+                            </div>
+                            <div class="col-6 col-md-2">
+                                <label class="form-label" for="opBookingStatusFilter">Status</label>
+                                <select id="opBookingStatusFilter" class="form-select form-select-sm">
+                                    <option value="all">All statuses</option>
+                                    <option value="confirmed">Confirmed</option>
+                                    <option value="completed">Completed</option>
+                                    <option value="cancelled">Cancelled</option>
+                                    <option value="no_show">No Show</option>
+                                </select>
+                            </div>
+                            <div class="col-6 col-md-2">
+                                <label class="form-label" for="opBookingFrom">From</label>
+                                <input id="opBookingFrom" type="date" class="form-control form-control-sm">
+                            </div>
+                            <div class="col-6 col-md-2">
+                                <label class="form-label" for="opBookingTo">To</label>
+                                <input id="opBookingTo" type="date" class="form-control form-control-sm">
+                            </div>
+                            <div class="col-md-1 d-grid">
+                                <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div id="opBookingActionMsg" class="d-none mb-3" role="alert"></div>
+
+                    <div class="sp-table-wrap">
+                        <table class="table table-hover sp-table">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Driver</th>
+                                    <th>Vehicle</th>
+                                    <th>Lot / Slot</th>
+                                    <th>Window</th>
+                                    <th>Booking Amount</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="opBookingsBody">
+                                <tr><td colspan="8" class="text-center text-muted py-3">Loading bookings...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div id="opBookingsPagination" class="d-flex justify-content-center gap-2 mt-3"></div>
+                </section>
+
+                <!-- Reports & CSV -->
+                <section id="reports" class="mb-5">
+                    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+                        <div>
+                            <span class="eyebrow">PERFORMANCE</span>
+                            <h2 class="h4 fw-bold mb-0">Reports &amp; Utilization</h2>
+                        </div>
+                        <form id="opReportForm" class="d-flex flex-wrap align-items-end gap-2">
+                            <div>
+                                <label class="form-label small mb-1" for="opReportFrom">From</label>
+                                <input id="opReportFrom" type="date" class="form-control form-control-sm">
+                            </div>
+                            <div>
+                                <label class="form-label small mb-1" for="opReportTo">To</label>
+                                <input id="opReportTo" type="date" class="form-control form-control-sm">
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-sm">Run Report</button>
+                            <button id="opExportCsvBtn" type="button" class="btn btn-outline-success btn-sm">Export CSV</button>
+                        </form>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-lg-7">
+                            <div class="sp-card p-3 h-100">
+                                <h3 class="h6 fw-bold mb-3">Daily Booking Activity</h3>
+                                <div id="opDailyChart" class="chart-box"></div>
+                            </div>
+                        </div>
+                        <div class="col-lg-5">
+                            <div class="sp-card p-3 h-100">
+                                <h3 class="h6 fw-bold mb-3">Assigned Lot Utilization</h3>
+                                <div class="sp-table-wrap">
+                                    <table class="table table-sm sp-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Lot</th>
+                                                <th>Bookings</th>
+                                                <th>Completed</th>
+                                                <th>Completed Booking Value</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="opReportLotsBody"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Operator Profile & Password -->
+                <section id="profile" class="sp-card p-4">
+                    <span class="eyebrow">ACCOUNT</span>
+                    <h2 class="h4 fw-bold mt-1 mb-3">Operator Profile &amp; Password</h2>
+                    <div class="row g-4">
+                        <div class="col-md-6">
+                            <form id="profileForm">
+                                <h3 class="h6 fw-bold mb-3">Personal Information</h3>
+                                <div class="mb-2">
+                                    <label class="form-label" for="opProfEmail">Email</label>
+                                    <input id="opProfEmail" name="email" type="email" class="form-control" disabled>
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label" for="opProfName">Full Name</label>
+                                    <input id="opProfName" name="full_name" type="text" class="form-control" minlength="2" maxlength="100" required>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label" for="opProfPhone">Phone</label>
+                                    <input id="opProfPhone" name="phone" type="tel" class="form-control" maxlength="20">
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-sm">Save Profile</button>
+                                <div id="profileMessage" class="d-none mt-2" role="alert"></div>
+                            </form>
+                        </div>
+                        <div class="col-md-6">
+                            <form id="passwordForm">
+                                <h3 class="h6 fw-bold mb-3">Change Password</h3>
+                                <div class="mb-2">
+                                    <label class="form-label" for="opCurPass">Current Password</label>
+                                    <input id="opCurPass" name="current_password" type="password" class="form-control" required>
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label" for="opNewPass">New Password</label>
+                                    <input id="opNewPass" name="new_password" type="password" class="form-control" minlength="8" maxlength="72" required>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label" for="opConfPass">Confirm New Password</label>
+                                    <input id="opConfPass" name="confirm_password" type="password" class="form-control" minlength="8" maxlength="72" required>
+                                </div>
+                                <button type="submit" class="btn btn-outline-primary btn-sm">Update Password</button>
+                                <div id="passwordMessage" class="d-none mt-2" role="alert"></div>
+                            </form>
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script src="js/operator.js"></script>
+</body>
+</html>

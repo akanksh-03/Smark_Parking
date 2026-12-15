@@ -1,221 +1,137 @@
-
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>Smart Parking - Booking</title>
-
-    <link
-        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-        rel="stylesheet"
-    >
+    <title>Smart Parking — Book a Space</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="css/app.css" rel="stylesheet">
 </head>
-
-<body class="bg-light">
-
-    <!-- Navigation Bar -->
-    <nav class="navbar navbar-dark bg-dark px-4 py-3">
-
-        <a class="navbar-brand" href="dashboard.html">
-            Smart Parking
-        </a>
-
-        <div class="d-flex gap-2"><a href="dashboard.html" class="btn btn-outline-light">Dashboard</a><a href="my-bookings.html" class="btn btn-outline-light">My bookings</a><button id="logoutBtn" class="btn btn-outline-light">Log out</button></div>
-
+<body>
+    <nav class="navbar navbar-expand-lg sp-navbar px-3 px-md-4 py-2 sticky-top">
+        <div class="container-fluid sp-container-md">
+            <a class="navbar-brand" href="dashboard.html">
+                <span class="brand-mark-sm">P</span>
+                <span>Smart Parking</span>
+            </a>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <a href="dashboard.html" class="sp-nav-link">Dashboard</a>
+                <a href="booking.html" class="sp-nav-link active">Book Parking</a>
+                <a href="my-bookings.html" class="sp-nav-link">My Bookings</a>
+                <button id="logoutBtn" type="button" class="btn btn-light btn-sm">Log out</button>
+            </div>
+        </div>
     </nav>
 
+    <main class="container py-4 sp-container-booking">
+        <div class="mb-4">
+            <span class="eyebrow">RESERVATION WIZARD</span>
+            <h1 class="h2 fw-bold mt-1 mb-1">Find &amp; Reserve Your Space</h1>
+            <p class="text-muted mb-0">Supports same-day, overnight, and multi-day bookings with live database availability.</p>
+        </div>
 
-    <div class="container py-5">
+        <div class="booking-steps mb-4" aria-label="Booking progress">
+            <span class="step active"><b>1</b> Choose lot &amp; time</span>
+            <span class="step-line"></span>
+            <span class="step"><b>2</b> Select slot</span>
+            <span class="step-line"></span>
+            <span class="step"><b>3</b> Confirm booking</span>
+        </div>
 
-        <div class="booking-heading mb-4"><span class="eyebrow">A SPACE, RESERVED FOR YOU</span><h1>Find your parking spot</h1><p>Choose a lot and time. We’ll show you what’s free and what it costs.</p></div>
-        <div class="booking-steps mb-4" aria-label="Booking steps"><span class="step active"><b>1</b> Your visit</span><i></i><span class="step"><b>2</b> Choose a space</span><i></i><span class="step"><b>3</b> Confirm</span></div>
-
-
-        <!-- Availability Selection -->
-        <div class="card search-card shadow-sm p-4 mb-4">
-
+        <!-- Step 1: Search Availability -->
+        <section class="sp-card p-4 mb-4">
             <form id="availabilityForm">
-
-                <!-- Parking Lot -->
-                <div class="mb-3">
-
-                    <label class="form-label" for="lotId">
-                        Parking Lot
-                    </label>
-
-                    <select id="lotId" class="form-select" required>
-                        <option value="">Loading parking lots...</option>
-                    </select>
-
-                </div>
-
-                <div class="mb-3">
-                    <label class="form-label" for="slotType">Vehicle type</label>
-                    <select id="slotType" class="form-select">
-                        <option value="">All vehicle types</option>
-                        <option value="car">Car</option>
-                        <option value="bike">Bike</option>
-                        <option value="ev">Electric vehicle</option>
-                    </select>
-                </div>
-
-
-                <!-- Date and Time -->
-                <div class="row">
-
-                    <div class="col-md-4 mb-3">
-
-                        <label class="form-label" for="bookingDate">
-                            Booking Date
-                        </label>
-
-                        <input
-                            type="date"
-                            id="bookingDate"
-                            class="form-control"
-                            required
-                        >
-
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="lotId">Parking Lot</label>
+                        <select id="lotId" class="form-select" required>
+                            <option value="">Loading parking lots...</option>
+                        </select>
                     </div>
-
-
-                    <div class="col-md-4 mb-3">
-
-                        <label class="form-label" for="startTime">
-                            Start Time
-                        </label>
-
-                        <input
-                            type="time"
-                            id="startTime"
-                            class="form-control"
-                            value="10:00"
-                            required
-                        >
-
+                    <div class="col-md-6">
+                        <label class="form-label" for="slotType">Vehicle Type</label>
+                        <select id="slotType" class="form-select">
+                            <option value="">All vehicle types</option>
+                            <option value="car">Car</option>
+                            <option value="bike">Bike</option>
+                            <option value="ev">Electric Vehicle (EV)</option>
+                        </select>
                     </div>
-
-
-                    <div class="col-md-4 mb-3">
-
-                        <label class="form-label" for="endTime">
-                            End Time
-                        </label>
-
-                        <input
-                            type="time"
-                            id="endTime"
-                            class="form-control"
-                            value="12:00"
-                            required
-                        >
-
+                    <div class="col-md-6">
+                        <label class="form-label" for="startDateTime">Arrival Date &amp; Time</label>
+                        <input id="startDateTime" type="datetime-local" class="form-control" required>
                     </div>
-
+                    <div class="col-md-6">
+                        <label class="form-label" for="endDateTime">Departure Date &amp; Time</label>
+                        <input id="endDateTime" type="datetime-local" class="form-control" required>
+                    </div>
                 </div>
-
-
-                <p class="form-hint mb-3">Choose a time on the same day. Pricing rounds up to the next hour.</p>
-
-                <!-- Availability Button -->
-                <button
-                    type="submit"
-                    class="btn btn-primary"
-                >
-                    Check availability <span aria-hidden="true">→</span>
-                </button>
-                <span id="availabilitySummary" class="ms-3 text-muted" aria-live="polite"></span>
-
+                <div class="d-flex flex-wrap align-items-center gap-3 mt-3">
+                    <button type="submit" class="btn btn-primary px-4">Check Availability</button>
+                    <span id="availabilitySummary" class="small text-muted" aria-live="polite"></span>
+                    <span class="small text-muted ms-auto">Billing rule: Rounded up per started hour (min. 1 hour).</span>
+                </div>
             </form>
+        </section>
 
-        </div>
+        <!-- Step 2: Slot Grid -->
+        <section class="mb-4">
+            <h2 class="h5 fw-bold mb-3">Parking Spaces</h2>
+            <div id="slotResults" class="row g-3">
+                <div class="col-12">
+                    <div class="empty-state">Select a parking lot and visit window, then click Check Availability.</div>
+                </div>
+            </div>
+        </section>
 
-
-        <!-- Parking Slot Results -->
-        <h4 class="mb-3">
-            Available Parking Slots
-        </h4>
-
-        <div
-            id="slotResults"
-            class="row g-3"
-        >
-            <div class="availability-state">Choose your lot and visit details, then check availability.</div>
-        </div>
-
-
-        <!-- Booking Confirmation Panel -->
-        <div
-            id="bookingPanel"
-            class="card shadow-sm p-4 mt-4 d-none"
-        >
-
-            <h4 class="mb-3">
-                Confirm Your Booking
-            </h4>
-
-            <p
-                id="selectedSlotInfo"
-                class="text-muted"
-            ></p>
-
-            <div id="priceEstimate" class="alert alert-info py-2"></div>
-
+        <!-- Step 3: Confirmation Panel -->
+        <section id="bookingPanel" class="sp-card p-4 d-none">
+            <h2 class="h4 fw-bold mb-3">Review &amp; Confirm Booking</h2>
+            <div class="row g-3 mb-3">
+                <div class="col-md-6">
+                    <div class="p-3 rounded-3 bg-light border">
+                        <div class="small text-muted">Selected Space</div>
+                        <div id="selectedSlotInfo" class="fw-bold mt-1"></div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-3 rounded-3 border sp-soft-primary-box">
+                        <div class="small text-muted">Estimated Booking Amount</div>
+                        <div id="priceEstimate" class="fw-bold mt-1 text-success"></div>
+                    </div>
+                </div>
+            </div>
 
             <form id="bookingForm">
-
-                <!-- Vehicle Number -->
                 <div class="mb-3">
-
-                    <label class="form-label" for="vehicleNumber">
-                        Vehicle Number
-                    </label>
-
-                    <input
-                        type="text"
-                        id="vehicleNumber"
-                        class="form-control"
-                        placeholder="KA25AB1234"
-                        maxlength="20"
-                        required
-                    >
-
+                    <label class="form-label" for="vehicleNumber">Vehicle Registration Number</label>
+                    <input id="vehicleNumber" type="text" class="form-control" placeholder="e.g. KA25AB1234" minlength="5" maxlength="20" required>
+                    <div class="form-text">5–20 characters (letters, numbers, spaces, or hyphens).</div>
                 </div>
-
-
-                <!-- Confirm Button -->
-                <button
-                    type="submit"
-                    class="btn btn-success"
-                >
-                    Confirm Booking
-                </button>
-
+                <button type="submit" class="btn btn-primary px-4">Confirm &amp; Reserve Space</button>
             </form>
 
+            <div id="bookingMessage" class="d-none mt-3" role="alert" aria-live="polite"></div>
 
-            <!-- Booking Result -->
-            <div
-                id="bookingMessage"
-                class="mt-3"
-                role="alert"
-            ></div>
+            <!-- Booking Receipt Card -->
+            <div id="receiptCard" class="d-none mt-3 p-4 rounded-4 border bg-light">
+                <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+                    <div>
+                        <span class="eyebrow">CONFIRMED RESERVATION RECEIPT</span>
+                        <h3 id="receiptTitle" class="h5 fw-bold mt-1 mb-0"></h3>
+                    </div>
+                    <span class="status-pill status-confirmed">Confirmed</span>
+                </div>
+                <div id="receiptDetails" class="row g-2 small mb-3"></div>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="my-bookings.html" class="btn btn-primary btn-sm">Go to My Bookings</a>
+                    <button id="bookAnotherBtn" type="button" class="btn btn-outline-secondary btn-sm">Book Another Space</button>
+                </div>
+            </div>
+        </section>
+    </main>
 
-        </div>
-
-    </div>
-
-
-    <!-- JavaScript -->
+    <script src="js/api.js"></script>
     <script src="js/availability.js"></script>
-    <style>
-    :root{--forest:#143f34;--green:#16805e;--ink:#183a32;--muted:#72867f}html{scroll-behavior:smooth}body{background:#f5f8f5!important;font-family:Inter,system-ui,sans-serif;color:var(--ink)}.navbar{background:var(--forest)!important;box-shadow:0 6px 24px #123b3218}.container{max-width:1080px}.booking-heading{padding:18px 0 2px}.booking-heading h1{font-size:clamp(2rem,4vw,2.8rem);font-weight:760;letter-spacing:-.055em;margin:.45rem 0}.booking-heading p{color:var(--muted);font-size:1.05rem}.eyebrow{letter-spacing:.15em;font-size:.68rem;font-weight:750;color:#69847a}.booking-steps{display:flex;align-items:center;gap:14px;color:#7c8b85;font-size:.87rem}.booking-steps i{height:1px;background:#d7e2dc;flex:1}.step{display:flex;align-items:center;gap:8px;white-space:nowrap}.step b{width:27px;height:27px;display:grid;place-items:center;border:1px solid #d4e0da;border-radius:50%;font-size:.75rem}.step.active{color:var(--green);font-weight:700}.step.active b{background:var(--green);color:white;border-color:var(--green)}.card{border:1px solid #e3ece8;border-radius:20px}.search-card{box-shadow:0 14px 38px #1a49320b!important}.btn{border-radius:11px;transition:transform .18s,background .18s}.btn:hover{transform:translateY(-1px)}.btn-primary{background:var(--green);border-color:var(--green)}.btn-primary:hover{background:#0d684b;border-color:#0d684b}.form-control,.form-select{border-radius:11px;padding:.72rem .9rem;border-color:#d7e4de}.form-control:focus,.form-select:focus{border-color:var(--green);box-shadow:0 0 0 .2rem #16805e20}.form-label{font-weight:650;font-size:.9rem}.availability-state{grid-column:1/-1;border:1px dashed #cbd9d1;background:#fff;border-radius:16px;padding:28px;text-align:center;color:var(--muted)}.availability-state.warning{border-color:#ecd49c;background:#fffaf0;color:#806733}.availability-loading{grid-column:1/-1;display:flex;justify-content:center;align-items:center;gap:12px;min-height:130px;color:var(--muted)}.slot-card{height:100%;transition:transform .18s,box-shadow .18s,border-color .18s}.slot-card:hover{transform:translateY(-3px);box-shadow:0 14px 30px #173f3015!important}.slot-open{border-color:#cde6d8}.slot-busy{opacity:.72;background:#fafbfa}.slot-selected{outline:3px solid #16805e50;border-color:var(--green)}.lot-icon{height:42px;width:42px;border-radius:14px;display:grid;place-items:center;background:#e5f4eb;color:var(--green);font-weight:800}.btn:focus-visible,a:focus-visible{outline:3px solid #f1bd55;outline-offset:3px}@media(max-width:600px){.booking-steps{gap:7px;font-size:.72rem}.step{gap:5px}.step b{height:23px;width:23px}.booking-steps i{min-width:8px}.navbar .btn{font-size:.8rem;padding:.45rem .6rem}}
-    .form-hint{font-size:.82rem;color:#72867f}.alert{border:0;border-radius:13px}.btn:focus-visible,a:focus-visible{outline:3px solid #f1bd55;outline-offset:3px}@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
-    </style>
-
 </body>
-
 </html>

@@ -1,35 +1,156 @@
-
-const db = require("../config/db");
+const { sendSuccess, sendError } = require("../utils/response");
+const {
+    VALID_SLOT_TYPES,
+    parsePositiveInt,
+    parseDateTime,
+    formatSqlDateTime
+} = require("../utils/validators");
 
 exports.getParkingLots = async (req, res, next) => {
     try {
-        const [lots] = await db.query(`
-            SELECT
+        const db = req.app.get("db");
+        const {
+            search = "",
+            city = "",
+            vehicleType = "",
+            maxPrice = "",
+            sort = "newest",
+            start = "",
+            end = ""
+        } = req.query;
+
+        let availabilityMode = "now";
+        let windowStartSql;
+        let windowEndSql;
+
+        if ((start && !end) || (!start && end)) {
+            return sendError(res, 400, "Both start and end date/time are required when filtering by time window.");
+        }
+
+        if (start && end) {
+            const parsedStart = parseDateTime(start);
+            const parsedEnd = parseDateTime(end);
+            if (!parsedStart || !parsedEnd || parsedEnd.date <= parsedStart.date) {
+                return sendError(res, 400, "Invalid availability date or time range.");
+            }
+            availabilityMode = "window";
+            windowStartSql = parsedStart.sql;
+            windowEndSql = parsedEnd.sql;
+        } else {
+            const nowSql = formatSqlDateTime(new Date());
+            windowStartSql = nowSql;
+            windowEndSql = nowSql;
+        }
+
+        if (vehicleType && !VALID_SLOT_TYPES.includes(vehicleType)) {
+            return sendError(res, 400, "Select a valid vehicle type.");
+        }
+
+        let maxPriceNum = null;
+        if (maxPrice !== undefined && maxPrice !== "") {
+            maxPriceNum = Number(maxPrice);
+            if (!Number.isFinite(maxPriceNum) || maxPriceNum <= 0) {
+                return sendError(res, 400, "Enter a valid maximum hourly price.");
+            }
+        }
+
+        const joinParams = [];
+        let slotJoinFilter = "p.lot_id = s.lot_id AND s.is_active = TRUE";
+        if (vehicleType) {
+            slotJoinFilter += " AND s.slot_type = ?";
+            joinParams.push(vehicleType);
+        }
+
+        const overlapClause = availabilityMode === "window"
+            ? "b.start_time < ? AND b.end_time > ?"
+            : "b.start_time <= ? AND b.end_time > ?";
+        const availabilityParams = [windowEndSql, windowStartSql];
+
+        const whereClauses = ["p.is_active = TRUE"];
+        const whereParams = [];
+
+        if (typeof search === "string" && search.trim()) {
+            const term = `%${search.trim()}%`;
+            whereClauses.push("(p.name LIKE ? OR p.city LIKE ? OR p.address LIKE ?)");
+            whereParams.push(term, term, term);
+        }
+
+        if (typeof city === "string" && city.trim()) {
+            whereClauses.push("p.city LIKE ?");
+            whereParams.push(`%${city.trim()}%`);
+        }
+
+        if (maxPriceNum !== null) {
+            whereClauses.push("p.hourly_rate <= ?");
+            whereParams.push(maxPriceNum);
+        }
+
+        if (vehicleType) {
+            whereClauses.push(`EXISTS (
+                SELECT 1 FROM parking_slots vs
+                WHERE vs.lot_id = p.lot_id AND vs.is_active = TRUE AND vs.slot_type = ?
+            )`);
+            whereParams.push(vehicleType);
+        }
+
+        const orderMap = {
+            price_asc: "p.hourly_rate ASC, p.lot_id DESC",
+            price_desc: "p.hourly_rate DESC, p.lot_id DESC",
+            availability_desc: "available_slots DESC, p.hourly_rate ASC",
+            newest: "p.lot_id DESC"
+        };
+        const orderBy = orderMap[sort] || orderMap.newest;
+
+        const [lots] = await db.execute(
+            `SELECT
                 p.lot_id,
                 p.name,
                 p.address,
                 p.city,
                 p.description,
                 p.hourly_rate,
-                COUNT(s.slot_id) AS total_slots
-            FROM parking_lots p
-            LEFT JOIN parking_slots s
-                ON p.lot_id = s.lot_id
-                AND s.is_active = TRUE
-            WHERE p.is_active = TRUE
-            GROUP BY
-                p.lot_id,
-                p.name,
-                p.address,
-                p.city,
-                p.description,
-                p.hourly_rate
-            ORDER BY p.lot_id DESC
-            
-        `);
+                COUNT(DISTINCT s.slot_id) AS total_slots,
+                COUNT(DISTINCT CASE
+                    WHEN s.slot_id IS NOT NULL AND NOT EXISTS (
+                        SELECT 1 FROM bookings b
+                        WHERE b.slot_id = s.slot_id
+                          AND b.status = 'confirmed'
+                          AND ${overlapClause}
+                    )
+                    THEN s.slot_id
+                END) AS available_slots,
+                (
+                    SELECT GROUP_CONCAT(DISTINCT s2.slot_type ORDER BY s2.slot_type SEPARATOR ',')
+                    FROM parking_slots s2
+                    WHERE s2.lot_id = p.lot_id AND s2.is_active = TRUE
+                ) AS supported_types_csv
+             FROM parking_lots p
+             LEFT JOIN parking_slots s
+                ON ${slotJoinFilter}
+             WHERE ${whereClauses.join(" AND ")}
+             GROUP BY p.lot_id, p.name, p.address, p.city, p.description, p.hourly_rate
+             ORDER BY ${orderBy}`,
+            [...availabilityParams, ...joinParams, ...whereParams]
+        );
 
-        res.json(lots);
+        const formatted = lots.map((lot) => ({
+            lot_id: Number(lot.lot_id),
+            name: lot.name,
+            address: lot.address,
+            city: lot.city,
+            description: lot.description,
+            hourly_rate: Number(lot.hourly_rate),
+            total_slots: Number(lot.total_slots || 0),
+            available_slots: Number(lot.available_slots || 0),
+            availability_mode: availabilityMode,
+            filtered_vehicle_type: vehicleType || null,
+            supported_types: lot.supported_types_csv ? lot.supported_types_csv.split(",") : []
+        }));
 
+        return sendSuccess(res, {
+            message: "Parking lots loaded.",
+            data: formatted
+        });
     } catch (error) {
         next(error);
     }
@@ -37,67 +158,47 @@ exports.getParkingLots = async (req, res, next) => {
 
 exports.getAvailability = async (req, res, next) => {
     try {
-        const lotId = Number(req.params.lotId);
-        const { start, end } = req.query;
+        const db = req.app.get("db");
+        const lotId = parsePositiveInt(req.params.lotId);
+        const { start, end, type } = req.query;
 
-        if (!Number.isInteger(lotId) || lotId <= 0) {
-            return res.status(400).json({
-                message: "Invalid parking lot."
-            });
+        if (!lotId) {
+            return sendError(res, 400, "Invalid parking lot.");
         }
 
-        const convertTime = (value) => {
-            if (typeof value !== "string") return null;
+        const parsedStart = parseDateTime(start);
+        const parsedEnd = parseDateTime(end);
+        const now = new Date();
 
-            const match = value.match(
-                /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/
-            );
+        if (!parsedStart || !parsedEnd || parsedEnd.date <= parsedStart.date || parsedStart.date <= now) {
+            return sendError(res, 400, "Please choose a valid future start and end date/time.");
+        }
 
-            if (!match) return null;
+        const durationHours = (parsedEnd.date.getTime() - parsedStart.date.getTime()) / 3600000;
+        if (durationHours > 24 * 30) {
+            return sendError(res, 400, "Maximum booking duration is 30 days.");
+        }
 
-            const [, year, month, day, hour, minute] =
-                match.map(Number);
-
-            const date = new Date(
-                year, month - 1, day, hour, minute
-            );
-
-            if (
-                date.getFullYear() !== year ||
-                date.getMonth() !== month - 1 ||
-                date.getDate() !== day ||
-                date.getHours() !== hour ||
-                date.getMinutes() !== minute
-            ) {
-                return null;
-            }
-
-            return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")} ${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00`;
-        };
-
-        const startTime = convertTime(start);
-        const endTime = convertTime(end);
-
-        if (!startTime || !endTime || startTime >= endTime || new Date(start) <= new Date()) {
-            return res.status(400).json({
-                message: "Invalid booking date or time."
-            });
+        if (type && !VALID_SLOT_TYPES.includes(type)) {
+            return sendError(res, 400, "Select a valid vehicle type.");
         }
 
         const [lots] = await db.execute(
-            "SELECT lot_id FROM parking_lots WHERE lot_id = ? AND is_active = TRUE",
+            `SELECT lot_id, name, address, city, hourly_rate
+             FROM parking_lots
+             WHERE lot_id = ? AND is_active = TRUE`,
             [lotId]
         );
 
         if (lots.length === 0) {
-            return res.status(404).json({
-                message: "Parking lot not found."
-            });
+            return sendError(res, 404, "Parking lot not found.");
         }
 
-        const slotType = req.query.type;
-        if (slotType && !["car", "bike", "ev"].includes(slotType)) {
-            return res.status(400).json({ message: "Select a valid vehicle type." });
+        const slotParams = [parsedEnd.sql, parsedStart.sql, lotId];
+        let typeFilter = "";
+        if (type) {
+            typeFilter = "AND s.slot_type = ?";
+            slotParams.push(type);
         }
 
         const [slots] = await db.execute(
@@ -109,21 +210,35 @@ exports.getAvailability = async (req, res, next) => {
                     SELECT 1
                     FROM bookings b
                     WHERE b.slot_id = s.slot_id
-                    AND b.status = 'confirmed'
-                    AND b.start_time < ?
-                    AND b.end_time > ?
+                      AND b.status = 'confirmed'
+                      AND b.start_time < ?
+                      AND b.end_time > ?
                 )
                 THEN 0 ELSE 1 END AS is_available
              FROM parking_slots s
              WHERE s.lot_id = ?
-             AND s.is_active = TRUE
-             AND (? IS NULL OR s.slot_type = ?)
+               AND s.is_active = TRUE
+               ${typeFilter}
              ORDER BY s.slot_number`,
-            [endTime, startTime, lotId, slotType || null, slotType || null]
+            slotParams
         );
 
-        res.json(slots);
-
+        return sendSuccess(res, {
+            message: "Slot availability loaded.",
+            data: {
+                lot: {
+                    ...lots[0],
+                    lot_id: Number(lots[0].lot_id),
+                    hourly_rate: Number(lots[0].hourly_rate)
+                },
+                slots: slots.map((s) => ({
+                    slot_id: Number(s.slot_id),
+                    slot_number: s.slot_number,
+                    slot_type: s.slot_type,
+                    is_available: Number(s.is_available) === 1
+                }))
+            }
+        });
     } catch (error) {
         next(error);
     }

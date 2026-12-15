@@ -1,0 +1,12 @@
+# Exclude local secrets, git metadata, and backup/archive artifacts from `git archive`
+.env* export-ignore
+.env.example -export-ignore
+.gitignore export-ignore
+.gitattributes export-ignore
+backups/ export-ignore
+*backup*.sql export-ignore
+*.bak.sql export-ignore
+*.dump.sql export-ignore
+*.dump export-ignore
+*.zip export-ignore
+*.tar.gz export-ignore

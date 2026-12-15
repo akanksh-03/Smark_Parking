@@ -1,150 +1,297 @@
-
 const bcrypt = require("bcryptjs");
-const db = require("../config/db");
+const { sendSuccess, sendError } = require("../utils/response");
+const {
+    normalizeEmail,
+    isValidEmail,
+    validatePasswordStrength
+} = require("../utils/validators");
+const { ensureCsrfToken, generateCsrfToken } = require("../middleware/csrf.middleware");
+const { logActivity } = require("../services/audit.service");
 
-// USER REGISTRATION
+exports.getCsrfToken = (req, res) => {
+    const csrfToken = ensureCsrfToken(req);
+    return sendSuccess(res, {
+        message: "CSRF token issued.",
+        data: { csrfToken }
+    });
+};
+
 exports.register = async (req, res, next) => {
     try {
-        const { full_name, email, password, phone } = req.body;
+        const db = req.app.get("db");
+        const { full_name, email, password, phone } = req.body || {};
 
-        if (typeof full_name !== "string" || typeof email !== "string" || typeof password !== "string" || !full_name.trim() || !email.trim() || !password) {
-            return res.status(400).json({
-                message: "Name, email and password are required."
-            });
+        if (
+            typeof full_name !== "string" ||
+            typeof email !== "string" ||
+            typeof password !== "string" ||
+            !full_name.trim() ||
+            !email.trim() ||
+            !password
+        ) {
+            return sendError(res, 400, "Full name, email, and password are required.");
         }
 
-        if (full_name.trim().length > 100 || email.trim().length > 150 || (phone && (typeof phone !== "string" || phone.trim().length > 20))) {
-            return res.status(400).json({ message: "Name or phone number is too long." });
+        const trimmedName = full_name.trim();
+        if (trimmedName.length < 2 || trimmedName.length > 100) {
+            return sendError(res, 400, "Full name must be between 2 and 100 characters.");
         }
 
-        if (password.length < 8 || Buffer.byteLength(password, "utf8") > 72) {
-            return res.status(400).json({
-                message: "Password must be at least 8 characters and no more than 72 UTF-8 bytes."
-            });
+        const normalizedEmail = normalizeEmail(email);
+        if (!isValidEmail(normalizedEmail)) {
+            return sendError(res, 400, "Enter a valid email address.");
         }
 
-        const normalizedEmail = email.trim().toLowerCase();
+        let normalizedPhone = null;
+        if (phone !== undefined && phone !== null && phone !== "") {
+            if (typeof phone !== "string" || phone.trim().length > 20) {
+                return sendError(res, 400, "Phone number must be 20 characters or fewer.");
+            }
+            const trimmedPhone = phone.trim();
+            if (!/^[0-9+\-() ]{6,20}$/.test(trimmedPhone)) {
+                return sendError(res, 400, "Enter a valid phone number.");
+            }
+            normalizedPhone = trimmedPhone;
+        }
 
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-            return res.status(400).json({
-                message: "Enter a valid email address."
-            });
+        const passwordError = validatePasswordStrength(password);
+        if (passwordError) {
+            return sendError(res, 400, passwordError);
         }
 
         const passwordHash = await bcrypt.hash(password, 12);
 
-        await db.execute(
-            `INSERT INTO users
-            (full_name, email, password_hash, phone)
-            VALUES (?, ?, ?, ?)`,
-            [
-                full_name.trim(),
-                normalizedEmail,
-                passwordHash,
-                phone?.trim() || null
-            ]
+        const [result] = await db.execute(
+            `INSERT INTO users (full_name, email, password_hash, phone, role, is_active)
+             VALUES (?, ?, ?, ?, 'driver', TRUE)`,
+            [trimmedName, normalizedEmail, passwordHash, normalizedPhone]
         );
 
-        res.status(201).json({
-            message: "Registration successful. Please log in."
+        await logActivity(db, {
+            actorId: result.insertId,
+            actorRole: "driver",
+            action: "DRIVER_REGISTERED",
+            entityType: "user",
+            entityId: result.insertId
         });
 
+        return sendSuccess(res, {
+            statusCode: 201,
+            message: "Registration successful. Please log in.",
+            data: { user_id: result.insertId }
+        });
     } catch (error) {
         if (error.code === "ER_DUP_ENTRY") {
-            return res.status(409).json({
-                message: "Email is already registered."
-            });
+            return sendError(res, 409, "Email is already registered.");
         }
         next(error);
     }
 };
 
-
-// USER LOGIN
 exports.login = async (req, res, next) => {
     try {
-        const { email, password } = req.body;
+        const db = req.app.get("db");
+        const { email, password } = req.body || {};
 
-        if (!email || !password) {
-            return res.status(400).json({
-                message: "Email and password are required."
-            });
+        if (typeof email !== "string" || typeof password !== "string" || !email.trim() || !password) {
+            return sendError(res, 400, "Email and password are required.");
         }
 
+        const normalizedEmail = normalizeEmail(email);
         const [users] = await db.execute(
-            `SELECT user_id, full_name, email,
-                    password_hash, role, is_active
+            `SELECT user_id, full_name, email, phone, password_hash, role, is_active
              FROM users
              WHERE email = ?`,
-            [email.trim().toLowerCase()]
+            [normalizedEmail]
         );
 
         const user = users[0];
+        if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+            return sendError(res, 401, "Invalid email or password.");
+        }
 
-        if (!user || !user.is_active ||
-            !(await bcrypt.compare(password, user.password_hash))) {
-            return res.status(401).json({
-                message: "Invalid email or password."
-            });
+        if (!user.is_active) {
+            return sendError(res, 403, "Your account is deactivated. Please contact an administrator.");
         }
 
         await new Promise((resolve, reject) => {
-            req.session.regenerate(error => {
-                if (error) reject(error);
-                else resolve();
-            });
+            req.session.regenerate((err) => (err ? reject(err) : resolve()));
         });
 
-        req.session.user = {
-            user_id: user.user_id,
+        const sessionUser = {
+            user_id: Number(user.user_id),
             full_name: user.full_name,
             email: user.email,
+            phone: user.phone || null,
             role: user.role
         };
 
+        const csrfToken = generateCsrfToken();
+        req.session.user = sessionUser;
+        req.session.csrfToken = csrfToken;
+
         await new Promise((resolve, reject) => {
-            req.session.save(error => {
-                if (error) reject(error);
-                else resolve();
-            });
+            req.session.save((err) => (err ? reject(err) : resolve()));
         });
 
-        res.json({
+        return sendSuccess(res, {
             message: "Login successful.",
-            user: req.session.user
+            data: {
+                user: sessionUser,
+                csrfToken
+            }
         });
-
     } catch (error) {
         next(error);
     }
 };
 
-
-// USER LOGOUT
 exports.logout = async (req, res, next) => {
     try {
         await new Promise((resolve, reject) => {
-            req.session.destroy(error => {
-                if (error) reject(error);
-                else resolve();
-            });
+            req.session.destroy((err) => (err ? reject(err) : resolve()));
         });
 
         res.clearCookie("smartparking.sid");
-
-        res.json({
+        return sendSuccess(res, {
             message: "Logged out successfully."
         });
-
     } catch (error) {
         next(error);
     }
 };
 
+exports.me = async (req, res, next) => {
+    try {
+        const db = req.app.get("db");
+        let unreadCount = 0;
+        try {
+            const [[notif]] = await db.execute(
+                `SELECT COUNT(*) AS unread_count
+                 FROM notifications
+                 WHERE user_id = ? AND is_read = FALSE`,
+                [req.user.user_id]
+            );
+            unreadCount = Number(notif?.unread_count || 0);
+        } catch {
+            unreadCount = 0;
+        }
 
-// GET LOGGED-IN USER
-exports.me = (req, res) => {
-    res.json({
-        user: req.session.user
-    });
+        const csrfToken = ensureCsrfToken(req);
+        return sendSuccess(res, {
+            message: "Authenticated session active.",
+            data: {
+                user: req.user,
+                unread_notifications: unreadCount,
+                csrfToken
+            }
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+exports.updateProfile = async (req, res, next) => {
+    try {
+        const db = req.app.get("db");
+        const { full_name, phone } = req.body || {};
+
+        if (typeof full_name !== "string" || !full_name.trim()) {
+            return sendError(res, 400, "Full name is required.");
+        }
+
+        const trimmedName = full_name.trim();
+        if (trimmedName.length < 2 || trimmedName.length > 100) {
+            return sendError(res, 400, "Full name must be between 2 and 100 characters.");
+        }
+
+        let normalizedPhone = null;
+        if (phone !== undefined && phone !== null && phone !== "") {
+            if (typeof phone !== "string" || phone.trim().length > 20) {
+                return sendError(res, 400, "Phone number must be 20 characters or fewer.");
+            }
+            const trimmedPhone = phone.trim();
+            if (!/^[0-9+\-() ]{6,20}$/.test(trimmedPhone)) {
+                return sendError(res, 400, "Enter a valid phone number.");
+            }
+            normalizedPhone = trimmedPhone;
+        }
+
+        await db.execute(
+            "UPDATE users SET full_name = ?, phone = ? WHERE user_id = ?",
+            [trimmedName, normalizedPhone, req.user.user_id]
+        );
+
+        const updatedUser = {
+            ...req.user,
+            full_name: trimmedName,
+            phone: normalizedPhone
+        };
+        req.user = updatedUser;
+        req.session.user = updatedUser;
+
+        await logActivity(db, {
+            actorId: req.user.user_id,
+            actorRole: req.user.role,
+            action: "PROFILE_UPDATED",
+            entityType: "user",
+            entityId: req.user.user_id
+        });
+
+        return sendSuccess(res, {
+            message: "Profile updated successfully.",
+            data: { user: updatedUser }
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+exports.changePassword = async (req, res, next) => {
+    try {
+        const db = req.app.get("db");
+        const { current_password, new_password } = req.body || {};
+
+        if (typeof current_password !== "string" || typeof new_password !== "string" || !current_password || !new_password) {
+            return sendError(res, 400, "Current password and new password are required.");
+        }
+
+        const passwordError = validatePasswordStrength(new_password);
+        if (passwordError) {
+            return sendError(res, 400, passwordError);
+        }
+
+        if (current_password === new_password) {
+            return sendError(res, 400, "New password must be different from your current password.");
+        }
+
+        const [users] = await db.execute(
+            "SELECT password_hash FROM users WHERE user_id = ?",
+            [req.user.user_id]
+        );
+
+        if (!users.length || !(await bcrypt.compare(current_password, users[0].password_hash))) {
+            return sendError(res, 401, "Current password is incorrect.");
+        }
+
+        const newHash = await bcrypt.hash(new_password, 12);
+        await db.execute(
+            "UPDATE users SET password_hash = ? WHERE user_id = ?",
+            [newHash, req.user.user_id]
+        );
+
+        await logActivity(db, {
+            actorId: req.user.user_id,
+            actorRole: req.user.role,
+            action: "PASSWORD_CHANGED",
+            entityType: "user",
+            entityId: req.user.user_id
+        });
+
+        return sendSuccess(res, {
+            message: "Password updated successfully."
+        });
+    } catch (error) {
+        next(error);
+    }
 };

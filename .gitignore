@@ -1,3 +1,20 @@
-
+# Dependencies
 node_modules/
+
+# Environment files (exclude all actual .env files while keeping .env.example)
 .env
+.env.*
+!.env.example
+
+# Database backups & distribution archives (keep database/migrations/*.sql tracked!)
+backups/
+*backup*.sql
+*.bak.sql
+*.dump.sql
+*.sql.gz
+*.sql.zip
+*.dump
+*.zip
+*.tar.gz
+
+database/archived/

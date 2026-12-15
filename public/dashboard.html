@@ -1,89 +1,219 @@
-
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>Smart Parking - Driver Dashboard</title>
-
-    <link
-        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-        rel="stylesheet"
-    >
+    <title>Smart Parking — Driver Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="css/app.css" rel="stylesheet">
 </head>
-
-<body class="bg-light">
-
-    <!-- Navigation Bar -->
-    <nav class="navbar navbar-expand-lg navbar-dark bg-dark px-4 py-3">
-
-        <a class="navbar-brand fw-bold" href="dashboard.html">
-            Smart Parking
-        </a>
-
-        <div class="d-flex gap-2 flex-wrap">
-
-            <a href="dashboard.html" class="btn btn-outline-light">
-                Dashboard
+<body>
+    <nav class="navbar navbar-expand-lg sp-navbar px-3 px-md-4 py-2 sticky-top">
+        <div class="container-fluid max-width-container sp-container-xl">
+            <a class="navbar-brand" href="dashboard.html">
+                <span class="brand-mark-sm">P</span>
+                <span>Smart Parking</span>
             </a>
-
-            <a href="booking.html" class="btn btn-outline-light">
-                Book Parking
-            </a>
-
-            <a href="my-bookings.html" class="btn btn-outline-light">
-                My Bookings
-            </a>
-
-            <button id="logoutBtn" class="btn btn-danger">
-                Logout
-            </button>
-
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <a href="dashboard.html" class="sp-nav-link active">Dashboard</a>
+                <a href="booking.html" class="sp-nav-link">Book Parking</a>
+                <a href="my-bookings.html" class="sp-nav-link">My Bookings</a>
+                <button id="profileToggleBtn" type="button" class="btn btn-outline-light btn-sm">Profile</button>
+                <div class="position-relative">
+                    <button id="notifBtn" type="button" class="btn btn-outline-light btn-sm position-relative" aria-label="Notifications">
+                        Alerts
+                        <span id="notifBadge" class="notif-badge d-none">0</span>
+                    </button>
+                    <div id="notifPanel" class="sp-card p-3 d-none position-absolute end-0 mt-2 sp-notif-panel">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <strong class="small">Notifications</strong>
+                            <div class="d-flex gap-2">
+                                <button id="markAllNotifsReadBtn" type="button" class="btn btn-link btn-sm p-0 text-decoration-none">Mark all read</button>
+                                <button id="closeNotifPanelBtn" type="button" class="btn btn-link btn-sm p-0 text-muted text-decoration-none">Close</button>
+                            </div>
+                        </div>
+                        <div id="notifList"></div>
+                    </div>
+                </div>
+                <button id="logoutBtn" type="button" class="btn btn-light btn-sm">Log out</button>
+            </div>
         </div>
-
     </nav>
 
-
-    <!-- Dashboard Content -->
-    <div class="container py-5">
-
-        <section class="welcome-hero mb-5">
-            <div class="hero-copy">
-                <span class="eyebrow">PARKING, MADE SIMPLE</span>
-                <h1 id="userName">Welcome!</h1>
-                <p>Find a space that fits your plans. Compare nearby lots and reserve in a few taps.</p>
-                <a href="booking.html" class="btn btn-light hero-cta">Find a parking space <span aria-hidden="true">→</span></a>
+    <main class="container py-4 sp-container-xl">
+        <!-- Hero -->
+        <section class="sp-hero mb-4">
+            <div class="row align-items-center g-3">
+                <div class="col-lg-8">
+                    <span class="eyebrow">DRIVER PORTAL</span>
+                    <h1 id="userName" class="h2 fw-bold mt-2 mb-2">Welcome!</h1>
+                    <p class="mb-3 opacity-75">Browse active parking locations, check live slot availability, and manage your reservations.</p>
+                    <div class="d-flex flex-wrap gap-2">
+                        <a href="booking.html" class="btn btn-light fw-semibold text-dark">Quick Book a Space</a>
+                        <a href="my-bookings.html" class="btn btn-outline-light">View My Bookings</a>
+                    </div>
+                </div>
+                <div class="col-lg-4 text-lg-end">
+                    <div class="d-inline-block text-start p-3 rounded-4 sp-hero-badge">
+                        <div class="small opacity-75">Live spaces open right now</div>
+                        <div id="heroAvailableCount" class="fs-2 fw-bold">—</div>
+                    </div>
+                </div>
             </div>
-            <div class="hero-art" aria-hidden="true"><div class="sun-orbit"></div><div class="pin"><span>P</span></div><div class="road-line"></div></div>
         </section>
 
-        <section aria-labelledby="lotsHeading">
-            <div class="section-heading d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
-                <div><span class="eyebrow">YOUR CITY, YOUR SPACE</span><h2 id="lotsHeading">Explore parking lots</h2><p class="text-muted mb-0">Transparent hourly prices and live availability.</p></div>
-                <div class="search-wrap"><span aria-hidden="true">⌕</span><input id="lotSearch" class="form-control" type="search" placeholder="Search by lot or city" aria-label="Search parking lots"></div>
+        <!-- Profile & Password Drawer Card (collapsible) -->
+        <section id="profileSection" class="sp-card p-4 mb-4 d-none" aria-label="Driver Profile Settings">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="h5 fw-bold mb-0">Profile & Security Settings</h2>
+                <button id="closeProfileBtn" type="button" class="btn btn-sm btn-outline-secondary">Close</button>
             </div>
-
-
-        <div id="parkingLots" class="row g-4">
-
-            <div class="col-12"><div class="loading-state"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Finding parking locations...</div></div>
-
-        </div>
+            <div class="row g-4">
+                <div class="col-md-6">
+                    <form id="profileForm">
+                        <h3 class="h6 fw-bold mb-3">Personal Information</h3>
+                        <div class="mb-2">
+                            <label class="form-label" for="profEmail">Email</label>
+                            <input id="profEmail" name="email" type="email" class="form-control" disabled>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label" for="profName">Full Name</label>
+                            <input id="profName" name="full_name" type="text" class="form-control" minlength="2" maxlength="100" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="profPhone">Phone</label>
+                            <input id="profPhone" name="phone" type="tel" class="form-control" maxlength="20">
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-sm">Save Profile</button>
+                        <div id="profileMessage" class="d-none mt-2" role="alert"></div>
+                    </form>
+                </div>
+                <div class="col-md-6">
+                    <form id="passwordForm">
+                        <h3 class="h6 fw-bold mb-3">Change Password</h3>
+                        <div class="mb-2">
+                            <label class="form-label" for="curPass">Current Password</label>
+                            <input id="curPass" name="current_password" type="password" class="form-control" required>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label" for="newPass">New Password</label>
+                            <input id="newPass" name="new_password" type="password" class="form-control" minlength="8" maxlength="72" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="confPass">Confirm New Password</label>
+                            <input id="confPass" name="confirm_password" type="password" class="form-control" minlength="8" maxlength="72" required>
+                        </div>
+                        <button type="submit" class="btn btn-outline-primary btn-sm">Update Password</button>
+                        <div id="passwordMessage" class="d-none mt-2" role="alert"></div>
+                    </form>
+                </div>
+            </div>
         </section>
 
-    </div>
+        <!-- Real-time Stat Cards -->
+        <section class="row g-3 mb-4" aria-label="Driver statistics">
+            <div class="col-6 col-md-3">
+                <div class="sp-stat-card">
+                    <div class="sp-stat-label">Active Parking Lots</div>
+                    <div id="statActiveLots" class="sp-stat-value">0</div>
+                    <div class="sp-stat-sub">Available across city</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="sp-stat-card">
+                    <div class="sp-stat-label">Spaces Open Now</div>
+                    <div id="statAvailableNow" class="sp-stat-value">0</div>
+                    <div class="sp-stat-sub">Ready for reservation</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="sp-stat-card">
+                    <div class="sp-stat-label">Upcoming Bookings</div>
+                    <div id="statUpcoming" class="sp-stat-value">0</div>
+                    <div class="sp-stat-sub">Confirmed active plans</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="sp-stat-card">
+                    <div class="sp-stat-label">Completed Sessions</div>
+                    <div id="statCompleted" class="sp-stat-value">0</div>
+                    <div id="statTotalCount" class="sp-stat-sub">0 total bookings</div>
+                </div>
+            </div>
+        </section>
 
+        <!-- Upcoming & Recent Bookings -->
+        <section class="row g-4 mb-4">
+            <div class="col-lg-6">
+                <div class="sp-card p-3 p-md-4 h-100">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h2 class="h5 fw-bold mb-0">Upcoming Bookings</h2>
+                        <a href="my-bookings.html" class="small fw-semibold text-decoration-none">Manage all</a>
+                    </div>
+                    <div id="upcomingList" class="d-grid gap-2">
+                        <div class="text-muted small">Loading upcoming bookings...</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="sp-card p-3 p-md-4 h-100">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h2 class="h5 fw-bold mb-0">Recent Booking History</h2>
+                        <a href="my-bookings.html" class="small fw-semibold text-decoration-none">Full history</a>
+                    </div>
+                    <div id="recentList" class="d-grid gap-2">
+                        <div class="text-muted small">Loading recent activity...</div>
+                    </div>
+                </div>
+            </div>
+        </section>
 
-    <!-- JavaScript -->
+        <!-- Browse Parking Lots -->
+        <section class="sp-card p-3 p-md-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+                <div>
+                    <span class="eyebrow">DISCOVER FACILITIES</span>
+                    <h2 class="h4 fw-bold mb-0 mt-1">Browse Parking Lots</h2>
+                </div>
+            </div>
+
+            <form id="lotFilterForm" class="row g-2 mb-4">
+                <div class="col-md-4">
+                    <input id="lotSearch" type="search" class="form-control" placeholder="Search by lot name, city, or address" aria-label="Search parking lots">
+                </div>
+                <div class="col-6 col-md-2">
+                    <select id="lotVehicleFilter" class="form-select" aria-label="Filter by vehicle type">
+                        <option value="">All vehicles</option>
+                        <option value="car">Car</option>
+                        <option value="bike">Bike</option>
+                        <option value="ev">EV</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <input id="lotMaxPrice" type="number" min="1" step="1" class="form-control" placeholder="Max ₹/hr" aria-label="Maximum hourly price">
+                </div>
+                <div class="col-8 col-md-3">
+                    <select id="lotSort" class="form-select" aria-label="Sort parking lots">
+                        <option value="newest">Sort: Newest</option>
+                        <option value="price_asc">Price: Low to High</option>
+                        <option value="price_desc">Price: High to Low</option>
+                        <option value="availability_desc">Most Available First</option>
+                    </select>
+                </div>
+                <div class="col-4 col-md-1 d-grid">
+                    <button type="submit" class="btn btn-primary">Filter</button>
+                </div>
+            </form>
+
+            <div id="parkingLots" class="row g-3">
+                <div class="col-12">
+                    <div class="empty-state">Loading active parking lots...</div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="js/api.js"></script>
     <script src="js/dashboard.js"></script>
-    <style>
-    :root{--forest:#143f34;--green:#16805e;--mint:#e4f4eb;--ink:#183a32;--muted:#72867f}html{scroll-behavior:smooth}body{background:#f5f8f5!important;font-family:Inter,system-ui,sans-serif;color:var(--ink)}.navbar{background:var(--forest)!important;box-shadow:0 6px 24px #123b3218}.navbar-brand{letter-spacing:-.03em}.container{max-width:1180px}.welcome-hero{min-height:270px;position:relative;overflow:hidden;border-radius:28px;padding:42px 48px;background:linear-gradient(112deg,#164537 0%,#1d7556 72%,#78b989 100%);color:white;display:flex;align-items:center;box-shadow:0 22px 48px #174b3825}.hero-copy{position:relative;z-index:1;max-width:550px}.hero-copy .eyebrow{color:#bde8cf}.hero-copy h1{font-size:clamp(2rem,4vw,3rem);font-weight:760;letter-spacing:-.055em;margin:.45rem 0}.hero-copy p{max-width:460px;color:#e2f1e8}.hero-cta{border-radius:12px;font-weight:650;color:#164537;margin-top:.5rem;padding:.75rem 1rem}.hero-art{position:absolute;right:7%;top:0;width:320px;height:100%;opacity:.9}.sun-orbit{position:absolute;width:200px;height:200px;right:20px;top:32px;border:1px solid #ffffff30;border-radius:50%;box-shadow:0 0 0 26px #ffffff10,0 0 0 54px #ffffff08}.pin{position:absolute;right:112px;top:78px;width:74px;height:74px;border-radius:25px 25px 25px 6px;transform:rotate(-45deg);background:#f4c86a;color:#173e32;display:grid;place-items:center;font-size:27px;font-weight:850;box-shadow:0 15px 35px #103a2d35}.pin::first-letter{transform:rotate(45deg)}.road-line{position:absolute;right:-18px;bottom:12px;width:250px;height:80px;border:2px dashed #ffffff80;border-color:#ffffff80 transparent transparent;border-radius:50%;transform:rotate(-18deg)}.eyebrow{letter-spacing:.15em;font-size:.68rem;font-weight:750;color:#69847a}.section-heading h2{font-size:1.75rem;font-weight:740;letter-spacing:-.04em;margin:.35rem 0}.search-wrap{display:flex;align-items:center;gap:.6rem;background:white;border:1px solid #e1e9e4;border-radius:13px;padding:0 .8rem;color:#70857c;min-width:min(100%,300px)}.search-wrap .form-control{border:0;box-shadow:none;padding:.75rem 0}.card{border:1px solid #e5eeea;border-radius:20px;overflow:hidden;transition:transform .22s,box-shadow .22s}.card:hover{transform:translateY(-4px);box-shadow:0 18px 36px #173f301c!important}.card-body{padding:1.5rem}.card-body h5{font-size:1.14rem;font-weight:700}.btn{border-radius:11px;transition:transform .18s,background .18s}.btn:hover{transform:translateY(-1px)}.btn-primary{background:var(--green);border-color:var(--green)}.btn-primary:hover{background:#0d684b;border-color:#0d684b}#userName{font-weight:760;letter-spacing:-.04em}.price-tag{font-size:1.2rem;font-weight:750;color:var(--green)}.location-line{color:var(--muted);font-size:.9rem}.lot-description{color:#71827c;min-height:2.5rem}.empty-state{grid-column:1/-1;background:#fff;border:1px dashed #cbd9d1;border-radius:18px;padding:36px;text-align:center;color:#72867f}.form-control:focus,.form-select:focus{border-color:#4a9d7c;box-shadow:0 0 0 .2rem #16805e20}.btn:focus-visible,a:focus-visible{outline:3px solid #f1bd55;outline-offset:3px}@media(max-width:700px){.welcome-hero{padding:30px 25px;min-height:300px}.hero-art{right:-160px;opacity:.45}.hero-copy{max-width:100%}.container.py-5{padding-top:1.5rem!important}.section-heading{align-items:stretch!important}.search-wrap{width:100%}}
-    .pin span{transform:rotate(45deg)}.lot-icon{height:42px;width:42px;border-radius:14px;display:grid;place-items:center;background:#e5f4eb;color:#16805e;font-weight:800}.empty-state{grid-column:1/-1;background:#fff;border:1px dashed #cbd9d1;border-radius:18px;padding:36px;text-align:center;color:#72867f}.price-tag{font-size:1.2rem;font-weight:750;color:#16805e}.price-tag small{font-size:.76rem;color:#72867f;font-weight:500}.location-line{color:#72867f;font-size:.88rem}.lot-description{color:#71827c;min-height:2.5rem}.btn:focus-visible,a:focus-visible{outline:3px solid #f1bd55;outline-offset:3px}@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
-    .loading-state{padding:30px;border-radius:16px;text-align:center;color:#72867f;background:#fff;border:1px dashed #cbd9d1}.form-control:focus,.form-select:focus{border-color:#4a9d7c;box-shadow:0 0 0 .2rem #16805e20}@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
-    </style>
-
 </body>
-
 </html>

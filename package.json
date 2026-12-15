@@ -1,12 +1,27 @@
 {
+  "name": "smart-parking-management-system",
+  "version": "2.0.0",
+  "description": "Smart Parking Management System with Driver, Operator, and Admin workflows",
+  "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "migrate": "node database/migrate.js",
+    "seed": "node database/seed.js",
+    "schema:verify": "node database/verify-schema-sync.js",
+    "test": "node --test tests/unit.test.js tests/api.test.js",
+    "test:db": "node --test tests/db.integration.test.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "express-mysql-session": "^3.0.3",
+    "express-rate-limit": "^8.7.6",
     "express-session": "^1.19.0",
+    "helmet": "^9.0.0",
     "mysql2": "^3.24.6"
+  },
+  "devDependencies": {
+    "supertest": "^7.3.2"
   }
 }

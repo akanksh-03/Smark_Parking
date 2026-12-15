@@ -1,60 +1,106 @@
-
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>My Bookings - Smart Parking</title>
-
-    <link
-        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-        rel="stylesheet"
-    >
+    <title>Smart Parking — My Bookings</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="css/app.css" rel="stylesheet">
 </head>
-
-<body class="bg-light">
-
-<nav class="navbar navbar-dark bg-dark px-4 py-3">
-    <a class="navbar-brand" href="dashboard.html">
-        Smart Parking
-    </a>
-
-    <div class="d-flex gap-2 flex-wrap">
-        <a href="dashboard.html" class="btn btn-outline-light">Explore lots</a>
-        <a href="booking.html" class="btn btn-outline-light">New booking</a>
-        <button id="logoutBtn" class="btn btn-outline-light">Log out</button>
-    </div>
-</nav>
-
-<div class="container py-5">
-
-    <div class="page-heading d-flex justify-content-between align-items-end flex-wrap gap-3 mb-4">
-        <div><span class="eyebrow">YOUR PARKING, ALL IN ONE PLACE</span><h1>My bookings</h1><p class="text-muted mb-0">Keep your plans in view and manage upcoming visits.</p></div>
-        <a href="booking.html" class="btn btn-primary">+ Book a space</a>
-    </div>
-
-    <div id="bookingNotice" class="notice d-none" role="status" aria-live="polite"></div>
-
-    <div class="booking-toolbar card p-3 mb-4">
-        <div class="row g-3 align-items-center">
-            <div class="col-md-7"><input id="bookingSearch" type="search" class="form-control" placeholder="Search by lot, vehicle, or booking number" aria-label="Search bookings"></div>
-            <div class="col-md-3"><select id="bookingStatusFilter" class="form-select" aria-label="Filter bookings"><option value="all">Every status</option><option value="confirmed">Confirmed</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option><option value="no_show">No show</option></select></div>
-            <div class="col-md-2 text-md-end"><span id="bookingCount" class="small text-muted">Loading...</span></div>
+<body>
+    <nav class="navbar navbar-expand-lg sp-navbar px-3 px-md-4 py-2 sticky-top">
+        <div class="container-fluid sp-container-lg">
+            <a class="navbar-brand" href="dashboard.html">
+                <span class="brand-mark-sm">P</span>
+                <span>Smart Parking</span>
+            </a>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <a href="dashboard.html" class="sp-nav-link">Dashboard</a>
+                <a href="booking.html" class="sp-nav-link">Book Parking</a>
+                <a href="my-bookings.html" class="sp-nav-link active">My Bookings</a>
+                <button id="logoutBtn" type="button" class="btn btn-light btn-sm">Log out</button>
+            </div>
         </div>
-    </div>
+    </nav>
 
-    <div id="bookingList" class="row g-4" aria-live="polite">
-        <div class="col-12"><div class="loading-state"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Loading your bookings...</div></div>
-    </div>
+    <main class="container py-4 sp-container-lg">
+        <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+            <div>
+                <span class="eyebrow">RESERVATION HISTORY</span>
+                <h1 class="h2 fw-bold mt-1 mb-0">My Bookings</h1>
+            </div>
+            <a href="booking.html" class="btn btn-primary">+ New Booking</a>
+        </div>
 
-</div>
+        <div id="bookingNotice" class="d-none mb-3" role="status" aria-live="polite"></div>
 
-<script src="js/my-bookings.js"></script>
-<style>
-:root{--forest:#143f34;--green:#16805e;--ink:#183a32;--muted:#72867f}html{scroll-behavior:smooth}body{background:#f5f8f5!important;font-family:Inter,system-ui,sans-serif;color:var(--ink)}.navbar{background:var(--forest)!important;box-shadow:0 6px 24px #123b3218}.container{max-width:1120px}.page-heading{padding:18px 0}.page-heading h1{font-size:clamp(2rem,4vw,2.7rem);font-weight:760;letter-spacing:-.055em;margin:.4rem 0}.eyebrow{letter-spacing:.15em;font-size:.68rem;font-weight:750;color:#69847a}.card{border:1px solid #e3ece8;border-radius:18px}.booking-toolbar{box-shadow:0 10px 28px #1a49320a!important}.form-control,.form-select{border-radius:11px;padding:.72rem .9rem;border-color:#d7e4de}.form-control:focus,.form-select:focus{border-color:var(--green);box-shadow:0 0 0 .2rem #16805e20}.btn{border-radius:11px;transition:transform .18s,background .18s}.btn:hover{transform:translateY(-1px)}.btn-primary{background:var(--green);border-color:var(--green)}.btn-primary:hover{background:#0d684b;border-color:#0d684b}.btn-outline-light{border-color:#b9d0c7}.booking-card{overflow:hidden;transition:transform .2s,box-shadow .2s}.booking-card:hover{transform:translateY(-3px);box-shadow:0 16px 32px #173f3015!important}.booking-card .card-body{padding:1.4rem}.booking-number{color:#69847a;font-size:.78rem;font-weight:700;letter-spacing:.08em}.booking-detail{color:#667b73;font-size:.9rem}.booking-detail strong{color:#28463d;font-weight:650}.booking-status{border-radius:20px;padding:.5em .8em;font-size:.7rem;letter-spacing:.06em}.loading-state,.empty-state{padding:32px;border-radius:16px;text-align:center;color:var(--muted);background:white;border:1px dashed #cbd9d1}.notice{padding:12px 16px;border-radius:12px;margin-bottom:16px}.notice-success{background:#e8f6ed;color:#1d6547}.notice-error{background:#fff0ed;color:#a3493d}.confirm-cancel{background:#fff8ec;border:1px solid #f0dfbb;padding:12px;border-radius:12px}.btn:focus-visible,a:focus-visible{outline:3px solid #f1bd55;outline-offset:3px}
-</style>
+        <!-- Filters -->
+        <section class="sp-card p-3 mb-4">
+            <form id="bookingFiltersForm" class="row g-2 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label" for="bookingSearch">Search</label>
+                    <input id="bookingSearch" type="search" class="form-control" placeholder="ID, lot, vehicle, slot">
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label" for="bookingTimeframe">Timeframe</label>
+                    <select id="bookingTimeframe" class="form-select">
+                        <option value="all">All</option>
+                        <option value="upcoming">Upcoming</option>
+                        <option value="past">Past / Closed</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label" for="bookingStatusFilter">Status</label>
+                    <select id="bookingStatusFilter" class="form-select">
+                        <option value="all">All statuses</option>
+                        <option value="confirmed">Confirmed</option>
+                        <option value="completed">Completed</option>
+                        <option value="cancelled">Cancelled</option>
+                        <option value="no_show">No Show</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label" for="dateFrom">From Date</label>
+                    <input id="dateFrom" type="date" class="form-control">
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label" for="dateTo">To Date</label>
+                    <input id="dateTo" type="date" class="form-control">
+                </div>
+                <div class="col-md-1 d-grid">
+                    <button type="submit" class="btn btn-primary">Apply</button>
+                </div>
+                <div class="col-12 d-flex justify-content-between align-items-center pt-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <label class="small text-muted" for="bookingSort">Sort:</label>
+                        <select id="bookingSort" class="form-select form-select-sm sp-w-auto">
+                            <option value="newest">Newest first</option>
+                            <option value="oldest">Oldest first</option>
+                        </select>
+                    </div>
+                    <span id="bookingCount" class="small text-muted">Loading...</span>
+                </div>
+            </form>
+        </section>
 
+        <!-- Booking Details Panel -->
+        <section id="bookingDetailsPanel" class="sp-card p-4 mb-4 d-none">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 id="detailsTitle" class="h5 fw-bold mb-0">Booking Receipt</h2>
+                <button id="closeDetailsBtn" type="button" class="btn btn-sm btn-outline-secondary">Close</button>
+            </div>
+            <div id="detailsGrid" class="row g-2 small"></div>
+        </section>
+
+        <!-- Bookings Grid -->
+        <div id="bookingList" class="row g-3" aria-live="polite">
+            <div class="col-12"><div class="empty-state">Loading your bookings...</div></div>
+        </div>
+
+        <div id="bookingPagination" class="d-flex justify-content-center gap-2 mt-4"></div>
+    </main>
+
+    <script src="js/api.js"></script>
+    <script src="js/my-bookings.js"></script>
 </body>
 </html>
