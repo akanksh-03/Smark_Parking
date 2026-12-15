@@ -27,7 +27,7 @@ exports.getDashboardStats = async (req, res, next) => {
             SELECT
                 (SELECT COUNT(*) FROM users) AS total_users,
                 (SELECT COUNT(*) FROM users WHERE is_active = TRUE) AS active_users,
-                (SELECT COUNT(*) FROM users WHERE role = 'driver') AS total_drivers,
+                (SELECT COUNT(*) FROM users WHERE role = 'customer') AS total_customers,
                 (SELECT COUNT(*) FROM users WHERE role = 'operator') AS total_operators,
                 (SELECT COUNT(*) FROM users WHERE role = 'admin') AS total_admins,
                 (SELECT COUNT(*) FROM parking_lots) AS total_lots,
@@ -60,7 +60,7 @@ exports.getDashboardStats = async (req, res, next) => {
             data: {
                 total_users: Number(stats.total_users || 0),
                 active_users: Number(stats.active_users || 0),
-                total_drivers: Number(stats.total_drivers || 0),
+                total_customers: Number(stats.total_customers || 0),
                 total_operators: Number(stats.total_operators || 0),
                 total_admins: Number(stats.total_admins || 0),
                 total_lots: Number(stats.total_lots || 0),
@@ -685,7 +685,7 @@ exports.getSlotBookings = async (req, res, next) => {
         const [rows] = await db.execute(
             `SELECT
                 b.booking_id,
-                u.full_name AS driver_name,
+                u.full_name AS customer_name,
                 b.vehicle_number,
                 DATE_FORMAT(b.start_time, '%Y-%m-%d %H:%i:%s') AS start_time,
                 DATE_FORMAT(b.end_time, '%Y-%m-%d %H:%i:%s') AS end_time,
@@ -695,7 +695,7 @@ exports.getSlotBookings = async (req, res, next) => {
                 b.booked_slot_type,
                 b.status
              FROM bookings b
-             JOIN users u ON b.driver_id = u.user_id
+             JOIN users u ON b.customer_id = u.user_id
              WHERE b.slot_id = ?
              ORDER BY b.start_time DESC
              LIMIT 30`,
@@ -756,7 +756,7 @@ exports.getAllUsers = async (req, res, next) => {
                 u.is_active,
                 DATE_FORMAT(u.created_at, '%Y-%m-%d %H:%i:%s') AS created_at,
                 (SELECT COUNT(*) FROM parking_lots p WHERE p.operator_id = u.user_id) AS assigned_lots_count,
-                (SELECT COUNT(*) FROM bookings b WHERE b.driver_id = u.user_id) AS bookings_count
+                (SELECT COUNT(*) FROM bookings b WHERE b.customer_id = u.user_id) AS bookings_count
              FROM users u
              WHERE ${whereSql}
              ORDER BY u.user_id DESC
@@ -1155,7 +1155,7 @@ exports.getAllBookings = async (req, res, next) => {
         const [[countRow]] = await db.execute(
             `SELECT COUNT(*) AS total
              FROM bookings b
-             JOIN users u ON b.driver_id = u.user_id
+             JOIN users u ON b.customer_id = u.user_id
              JOIN parking_slots s ON b.slot_id = s.slot_id
              JOIN parking_lots p ON s.lot_id = p.lot_id
              WHERE ${whereSql}`,
@@ -1165,9 +1165,9 @@ exports.getAllBookings = async (req, res, next) => {
         const [bookings] = await db.execute(
             `SELECT
                 b.booking_id,
-                u.full_name AS driver_name,
-                u.email AS driver_email,
-                u.phone AS driver_phone,
+                u.full_name AS customer_name,
+                u.email AS customer_email,
+                u.phone AS customer_phone,
                 b.vehicle_number,
                 p.lot_id,
                 p.name AS parking_lot,
@@ -1184,7 +1184,7 @@ exports.getAllBookings = async (req, res, next) => {
                 b.status,
                 b.status_note
              FROM bookings b
-             JOIN users u ON b.driver_id = u.user_id
+             JOIN users u ON b.customer_id = u.user_id
              JOIN parking_slots s ON b.slot_id = s.slot_id
              JOIN parking_lots p ON s.lot_id = p.lot_id
              LEFT JOIN users op ON p.operator_id = op.user_id
@@ -1248,7 +1248,7 @@ exports.updateBookingStatus = async (req, res, next) => {
         const [rows] = await connection.execute(
             `SELECT
                 b.booking_id,
-                b.driver_id,
+                b.customer_id,
                 b.status,
                 DATE_FORMAT(b.start_time, '%Y-%m-%d %H:%i:%s') AS start_time,
                 DATE_FORMAT(b.end_time, '%Y-%m-%d %H:%i:%s') AS end_time,
@@ -1307,7 +1307,7 @@ exports.updateBookingStatus = async (req, res, next) => {
         }
 
         await createNotification(connection, {
-            userId: booking.driver_id,
+            userId: booking.customer_id,
             title: `Booking ${transition.status.replace("_", " ")}`,
             message: `Booking #${bookingId} at ${booking.parking_lot} (Slot ${booking.slot_number}) was updated to ${transition.status} by administrator.`,
             type: `booking_${transition.status}`,
@@ -1431,8 +1431,8 @@ exports.exportReportCsv = async (req, res, next) => {
         const [rows] = await db.execute(
             `SELECT
                 b.booking_id,
-                u.full_name AS driver_name,
-                u.email AS driver_email,
+                u.full_name AS customer_name,
+                u.email AS customer_email,
                 b.vehicle_number,
                 p.name AS parking_lot,
                 p.city,
@@ -1445,7 +1445,7 @@ exports.exportReportCsv = async (req, res, next) => {
                 b.total_amount,
                 b.status
              FROM bookings b
-             JOIN users u ON b.driver_id = u.user_id
+             JOIN users u ON b.customer_id = u.user_id
              JOIN parking_slots s ON b.slot_id = s.slot_id
              JOIN parking_lots p ON s.lot_id = p.lot_id
              WHERE b.start_time >= ? AND b.start_time <= ?
@@ -1454,7 +1454,7 @@ exports.exportReportCsv = async (req, res, next) => {
         );
 
         const header = [
-            "Booking ID", "Driver Name", "Driver Email", "Vehicle Number",
+            "Booking ID", "Customer Name", "Customer Email", "Vehicle Number",
             "Parking Lot", "City", "Slot", "Booked Slot Type", "Start Time", "End Time",
             "Hourly Rate Snapshot (INR)", "Charged Hours", "Booking Amount (INR)", "Status"
         ];
@@ -1462,8 +1462,8 @@ exports.exportReportCsv = async (req, res, next) => {
         for (const r of rows) {
             lines.push([
                 r.booking_id,
-                r.driver_name,
-                r.driver_email,
+                r.customer_name,
+                r.customer_email,
                 r.vehicle_number,
                 r.parking_lot,
                 r.city,

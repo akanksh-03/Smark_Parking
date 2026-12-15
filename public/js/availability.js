@@ -184,11 +184,11 @@ function resetSelection() {
     receiptCard.classList.add("d-none");
     document.getElementById("availabilitySummary").textContent = "";
     updateSteps(0);
-    renderMessage("Visit details updated. Click Check Availability to refresh spaces.");
+    renderMessage("Visit details updated. Click Find Available Spaces to refresh spaces.");
 }
 
 async function initBookingPage() {
-    const session = await requirePageSession(["driver"]);
+    const session = await requirePageSession(["customer"]);
     if (!session) return;
 
     initDefaultDates();

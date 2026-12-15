@@ -295,14 +295,14 @@ async function loadOperatorBookings() {
         const tdId = document.createElement("td");
         tdId.textContent = `#${b.booking_id}`;
 
-        const tdDriver = document.createElement("td");
+        const tdCustomer = document.createElement("td");
         const nameDiv = document.createElement("div");
         nameDiv.className = "fw-semibold";
-        nameDiv.textContent = b.driver_name;
+        nameDiv.textContent = b.customer_name;
         const contactDiv = document.createElement("div");
         contactDiv.className = "small text-muted";
-        contactDiv.textContent = b.driver_phone || b.driver_email;
-        tdDriver.append(nameDiv, contactDiv);
+        contactDiv.textContent = b.customer_phone || b.customer_email;
+        tdCustomer.append(nameDiv, contactDiv);
 
         const tdVehicle = document.createElement("td");
         tdVehicle.textContent = b.vehicle_number;
@@ -383,7 +383,7 @@ async function loadOperatorBookings() {
                 noShowBtn.addEventListener("click", async () => {
                     const confirmed = await showConfirmDialog({
                         title: "Mark Booking as No-Show",
-                        message: "This will release the reserved slot and mark the driver as a no-show (allowed 15+ minutes after scheduled start).",
+                        message: "This will release the reserved slot and mark the customer as a no-show (allowed 15+ minutes after scheduled start).",
                         details: [
                             ["Booking", `#${b.booking_id}`],
                             ["Vehicle", b.vehicle_number],
@@ -429,7 +429,7 @@ async function loadOperatorBookings() {
             tdActions.appendChild(done);
         }
 
-        tr.append(tdId, tdDriver, tdVehicle, tdLot, tdWindow, tdAmt, tdStatus, tdActions);
+        tr.append(tdId, tdCustomer, tdVehicle, tdLot, tdWindow, tdAmt, tdStatus, tdActions);
         tbody.appendChild(tr);
     });
 

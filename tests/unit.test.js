@@ -68,15 +68,15 @@ test("validateStatusTransition enforces booking lifecycle policies", () => {
         checked_in_at: null
     };
 
-    // Driver cannot cancel after start_time
+    // Customer cannot cancel after start_time
     assert.throws(() => validateStatusTransition(baseBooking, "cancelled", {
-        actorRole: "driver",
+        actorRole: "customer",
         now: new Date("2026-12-20T10:05:00+05:30")
     }), /cannot be cancelled/i);
 
-    // Driver can cancel before start_time
+    // Customer can cancel before start_time
     const cancelled = validateStatusTransition(baseBooking, "cancelled", {
-        actorRole: "driver",
+        actorRole: "customer",
         now: new Date("2026-12-20T09:00:00+05:30")
     });
     assert.equal(cancelled.status, "cancelled");
@@ -181,7 +181,7 @@ test("seed safety enforces explicit strong passwords outside development and pro
             NODE_ENV: "production",
             SEED_ADMIN_PASSWORD: "Admin@1234",
             SEED_OPERATOR_PASSWORD: "UniqueOpPassword1!",
-            SEED_DRIVER_PASSWORD: "UniqueDriverPassword1!"
+            SEED_CUSTOMER_PASSWORD: "UniqueCustomerPassword1!"
         }),
         /Refusing to seed known demo password/
     );
@@ -190,25 +190,25 @@ test("seed safety enforces explicit strong passwords outside development and pro
         NODE_ENV: "production",
         SEED_ADMIN_PASSWORD: "UniqueAdminPassword9!",
         SEED_OPERATOR_PASSWORD: "UniqueOpPassword9!",
-        SEED_DRIVER_PASSWORD: "UniqueDriverPassword9!"
+        SEED_CUSTOMER_PASSWORD: "UniqueCustomerPassword9!"
     });
     assert.equal(validProd.length, 3);
 
     // ensureUser refuses mismatched role or inactive user
     const fakeConnWrongRole = {
         async execute() {
-            return [[{ user_id: 5, role: "driver", is_active: 1 }]];
+            return [[{ user_id: 5, role: "customer", is_active: 1 }]];
         }
     };
     await assert.rejects(
         () => ensureUser(fakeConnWrongRole, {
             full_name: "Op",
-            email: "driver@example.com",
+            email: "customer@example.com",
             password: "UniqueOpPassword9!",
             phone: "9000000002",
             role: "operator"
         }),
-        /has role 'driver', expected 'operator'/
+        /has role 'customer', expected 'operator'/
     );
 
     const fakeConnInactive = {
@@ -285,7 +285,9 @@ function buildBaselineMockRows() {
                 column_name: colName,
                 column_type: spec.types[0] === "BOOLEAN" ? "tinyint(1)" : spec.types[0].toLowerCase(),
                 is_nullable: spec.nullable ? "YES" : "NO",
-                column_default: spec.defaultValue !== undefined ? spec.defaultValue : null,
+                column_default: spec.defaultValues
+                    ? spec.defaultValues[0]
+                    : (spec.defaultValue !== undefined ? spec.defaultValue : null),
                 column_key: spec.primaryKey ? "PRI" : "",
                 extra: spec.autoIncrement ? "auto_increment" : ""
             });
@@ -480,7 +482,7 @@ test("checkDatabaseReadiness rejects mismatched MySQL session timezone", async (
 test("migrate.js parses authoritative SQL migration files cleanly without duplicating DDL", () => {
     const fs = require("node:fs");
     const files = listMigrationFiles();
-    assert.deepEqual(files.map((f) => f.version), ["001", "002", "003"]);
+    assert.deepEqual(files.map((f) => f.version), ["001", "002", "003", "004"]);
 
     for (const m of files.filter((f) => f.version !== "001")) {
         const stmts = parseSqlStatements(fs.readFileSync(m.fullPath, "utf8"));
@@ -501,7 +503,7 @@ test("checkDatabaseReadiness rejects readiness when 003 exists but 001 or 002 is
                 return [REQUIRED_TABLES.map((t) => ({ table_name: t }))];
             }
             if (sql.includes("schema_migrations")) {
-                return [[{ version: "001" }, { version: "003" }]];
+                return [[{ version: "001" }, { version: "003" }, { version: "004" }]];
             }
             return [[]];
         }
@@ -513,9 +515,9 @@ test("checkDatabaseReadiness rejects readiness when 003 exists but 001 or 002 is
     assert.match(status.message, /Missing required database migration\(s\): 002/);
 });
 
-test("verifySchemaSync confirms database/schema.sql matches authoritative migrations 001-003", () => {
+test("verifySchemaSync confirms database/schema.sql matches authoritative migrations 001-004", () => {
     const result = verifySchemaSync();
-    assert.deepEqual(result.versions, ["001", "002", "003"]);
+    assert.deepEqual(result.versions, ["001", "002", "003", "004"]);
     assert.ok(result.tablesCount >= 7);
 });
 
@@ -756,7 +758,7 @@ test("verifyBaselineTables stops non-destructively when baseline columns, defaul
                 const col = data.columnRows.find((r) => r.table_name === "users" && r.column_name === "role");
                 col.column_default = "admin";
             },
-            pattern: /users\.role: default value mismatch \(expected 'driver', got 'admin'\)/
+            pattern: /users\.role: default value mismatch \(expected 'customer' or 'driver', got 'admin'\)/
         },
         {
             name: "missing primary key",
@@ -774,7 +776,7 @@ test("verifyBaselineTables stops non-destructively when baseline columns, defaul
                     (k) => !(k.table_name === "bookings" && k.column_name === "slot_id" && k.referenced_table_name === "parking_slots")
                 );
             },
-            pattern: /bookings\.slot_id: missing FOREIGN KEY constraint referencing parking_slots\(slot_id\)/
+            pattern: /bookings\.customer_id: missing FOREIGN KEY constraint referencing users\(user_id\)|bookings\.slot_id: missing FOREIGN KEY constraint referencing parking_slots\(slot_id\)/
         },
         {
             name: "missing unique constraint",
@@ -818,4 +820,153 @@ test("verifyBaselineTables stops non-destructively when baseline columns, defaul
         );
         assert.deepEqual(mutatingSql, [], `Expected no mutating SQL during failed ${scenario.name} validation`);
     }
+});
+
+test("seed-demo-analytics validates safety guards, 11 Hubballi-Dharwad facilities (101 slots), and 150 synthetic bookings", () => {
+    const {
+        DEMO_MARKER_PREFIX,
+        SYNTHETIC_CUSTOMERS,
+        DEMO_FACILITIES,
+        buildFacilitySlotDefinitions,
+        validateDemoSeedConfig,
+        buildSyntheticBookingsPlan
+    } = require("../database/seed-demo-analytics");
+
+    // 1. Safety guards
+    assert.throws(
+        () => validateDemoSeedConfig({
+            DB_NAME: "other_db",
+            CONFIRM_DEMO_DATA_INSERTION: "true",
+            DEMO_OPERATOR_SURI_PASSWORD: "UniqueSuriPassword9!"
+        }),
+        /must be 'smart_parking_db'/
+    );
+    assert.throws(
+        () => validateDemoSeedConfig({
+            DB_NAME: "smart_parking_db",
+            CONFIRM_DEMO_DATA_INSERTION: "false",
+            DEMO_OPERATOR_SURI_PASSWORD: "UniqueSuriPassword9!"
+        }),
+        /CONFIRM_DEMO_DATA_INSERTION=true/
+    );
+    assert.throws(
+        () => validateDemoSeedConfig({
+            NODE_ENV: "production",
+            DB_NAME: "smart_parking_db",
+            CONFIRM_DEMO_DATA_INSERTION: "true",
+            DEMO_OPERATOR_SURI_PASSWORD: "UniqueSuriPassword9!"
+        }),
+        /production/
+    );
+    assert.throws(
+        () => validateDemoSeedConfig({
+            DB_NAME: "smart_parking_db",
+            CONFIRM_DEMO_DATA_INSERTION: "true",
+            DEMO_OPERATOR_SURI_PASSWORD: "Operator@1234"
+        }),
+        /weak demo password/i
+    );
+    const okCfg = validateDemoSeedConfig({
+        DB_NAME: "smart_parking_db",
+        CONFIRM_DEMO_DATA_INSERTION: "true",
+        DEMO_OPERATOR_SURI_PASSWORD: "UniqueSuriPassword9!"
+    });
+    assert.equal(okCfg.dbName, "smart_parking_db");
+
+    // 2. Facility counts, city split, operator balance, and 101 slots
+    assert.equal(DEMO_FACILITIES.length, 11);
+    assert.equal(DEMO_FACILITIES.filter((f) => f.city === "Hubballi").length, 5);
+    assert.equal(DEMO_FACILITIES.filter((f) => f.city === "Dharwad").length, 6);
+    assert.equal(DEMO_FACILITIES.filter((f) => f.operatorKey === "sourabh").length, 6);
+    assert.equal(DEMO_FACILITIES.filter((f) => f.operatorKey === "suri").length, 5);
+
+    let nextSlotId = 100;
+    const facilitiesWithSlots = DEMO_FACILITIES.map((fac, idx) => {
+        const defs = buildFacilitySlotDefinitions(fac.slots).map((s) => ({
+            slot_id: nextSlotId++,
+            slot_number: s.slot_number,
+            slot_type: s.slot_type
+        }));
+        return {
+            ...fac,
+            lot_id: 10 + idx,
+            operator_id: fac.operatorKey === "sourabh" ? 2 : 3,
+            slots: defs
+        };
+    });
+    const totalSlots = facilitiesWithSlots.reduce((acc, f) => acc + f.slots.length, 0);
+    assert.equal(totalSlots, 101);
+
+    const shivaji = DEMO_FACILITIES.find((f) => f.key === "shivaji_circle");
+    assert.equal(shivaji.name, "Shivaji Circle Parking");
+    assert.match(shivaji.description, /Simulated/i);
+    assert.match(shivaji.description, /not an officially operated/i);
+    for (const f of DEMO_FACILITIES) {
+        assert.doesNotMatch(f.name, /\bdemo\b/i, `Lot name must not contain 'Demo': ${f.name}`);
+    }
+
+    // 3. Deterministic 150 bookings across 30 days, 7 customers, 11 lots, zero overlaps
+    const customers = [
+        { user_id: 3, full_name: "Akanksh", email: "akanksh@smartparking.local" },
+        ...SYNTHETIC_CUSTOMERS.map((c, idx) => ({ user_id: 20 + idx, ...c }))
+    ];
+    assert.equal(customers.length, 7);
+
+    const plan1 = buildSyntheticBookingsPlan({ facilitiesWithSlots, customers });
+    const plan2 = buildSyntheticBookingsPlan({ facilitiesWithSlots, customers });
+    assert.equal(plan1.length, 150);
+    assert.deepEqual(plan1, plan2);
+
+    const byStatus = { completed: 0, cancelled: 0, no_show: 0 };
+    const days = new Set();
+    const usedCustomers = new Set();
+    const completedLots = new Set();
+    const usedVehicleTypes = new Set();
+    const usedDurations = new Set();
+    const markers = new Set();
+    const perSlot = new Map();
+
+    for (const b of plan1) {
+        byStatus[b.status]++;
+        days.add(b.start_time.slice(0, 10));
+        usedCustomers.add(b.customer_id);
+        usedVehicleTypes.add(b.booked_slot_type);
+        usedDurations.add(b.charged_hours);
+        markers.add(b.marker);
+        assert.ok(b.marker.startsWith(DEMO_MARKER_PREFIX));
+        assert.equal(Number(b.total_amount), Number((b.hourly_rate_at_booking * b.charged_hours).toFixed(2)));
+        assert.ok(b.start_time >= "2026-11-16 00:00:00" && b.start_time <= "2026-12-15 23:59:59");
+
+        if (b.status === "completed") {
+            completedLots.add(b.facility_key);
+            assert.ok(b.checked_in_at && b.completed_at);
+            assert.equal(b.cancelled_at, null);
+        } else if (b.status === "cancelled") {
+            assert.equal(b.checked_in_at, null);
+            assert.ok(b.cancelled_at && b.cancelled_at < b.start_time);
+        } else if (b.status === "no_show") {
+            assert.equal(b.checked_in_at, null);
+            assert.ok(b.updated_at > b.start_time);
+        }
+
+        const existing = perSlot.get(b.slot_id) || [];
+        for (const iv of existing) {
+            assert.ok(
+                !(iv.startMs < b.endMs && iv.endMs > b.startMs),
+                `Overlap detected on slot ${b.slot_id}: ${b.start_time}-${b.end_time}`
+            );
+        }
+        existing.push({ startMs: b.startMs, endMs: b.endMs });
+        perSlot.set(b.slot_id, existing);
+    }
+
+    assert.equal(byStatus.completed, 120);
+    assert.equal(byStatus.cancelled, 18);
+    assert.equal(byStatus.no_show, 12);
+    assert.equal(days.size, 30);
+    assert.equal(usedCustomers.size, 7);
+    assert.equal(completedLots.size, 11);
+    assert.equal(markers.size, 150);
+    assert.deepEqual([...usedVehicleTypes].sort(), ["bike", "car", "ev"]);
+    assert.deepEqual([...usedDurations].sort(), [1, 2, 3, 4]);
 });

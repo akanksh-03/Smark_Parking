@@ -48,7 +48,7 @@ async function loadStats() {
     const res = await apiFetch("/api/admin/stats");
     const s = res.data;
     document.getElementById("statTotalUsers").textContent = s.total_users;
-    document.getElementById("statUserBreakdown").textContent = `${s.total_drivers} drivers · ${s.total_operators} ops · ${s.total_admins} admin`;
+    document.getElementById("statUserBreakdown").textContent = `${s.total_customers} customers · ${s.total_operators} ops · ${s.total_admins} admin`;
     document.getElementById("statTotalLots").textContent = s.total_lots;
     document.getElementById("statActiveLots").textContent = `${s.active_lots} active`;
     document.getElementById("statAvailableNow").textContent = `${s.available_slots_now}/${s.active_slots}`;
@@ -352,7 +352,7 @@ async function loadSlotHistory(slot) {
         const tr = document.createElement("tr");
         [
             `#${b.booking_id}`,
-            b.driver_name,
+            b.customer_name,
             b.vehicle_number,
             formatDateTime(b.start_time),
             formatDateTime(b.end_time),
@@ -540,7 +540,7 @@ async function loadUsers() {
         const tdRole = document.createElement("td");
         const roleSelect = document.createElement("select");
         roleSelect.className = "form-select form-select-sm";
-        ["driver", "operator", "admin"].forEach((r) => roleSelect.add(new Option(r.toUpperCase(), r)));
+        ["customer", "operator", "admin"].forEach((r) => roleSelect.add(new Option(r.toUpperCase(), r)));
         roleSelect.value = user.role;
         roleSelect.disabled = user.user_id === currentUserId;
         tdRole.appendChild(roleSelect);
@@ -666,14 +666,14 @@ async function loadAdminBookings() {
         const tdId = document.createElement("td");
         tdId.textContent = `#${b.booking_id}`;
 
-        const tdDriver = document.createElement("td");
-        const dName = document.createElement("div");
-        dName.className = "fw-semibold";
-        dName.textContent = b.driver_name;
-        const dMail = document.createElement("div");
-        dMail.className = "small text-muted";
-        dMail.textContent = b.driver_email;
-        tdDriver.append(dName, dMail);
+        const tdCustomer = document.createElement("td");
+        const cName = document.createElement("div");
+        cName.className = "fw-semibold";
+        cName.textContent = b.customer_name;
+        const cMail = document.createElement("div");
+        cMail.className = "small text-muted";
+        cMail.textContent = b.customer_email;
+        tdCustomer.append(cName, cMail);
 
         const tdVeh = document.createElement("td");
         tdVeh.textContent = b.vehicle_number;
@@ -721,7 +721,7 @@ async function loadAdminBookings() {
                         message: "This booking has not reached its scheduled end time yet. Confirm that the vehicle has actually exited the parking slot before completing.",
                         details: [
                             ["Booking", `#${b.booking_id}`],
-                            ["Driver / Vehicle", `${b.driver_name} · ${b.vehicle_number}`],
+                            ["Customer / Vehicle", `${b.customer_name} · ${b.vehicle_number}`],
                             ["Slot", `${b.parking_lot} · ${b.slot_number}`],
                             ["Scheduled End Time", formatDateTime(b.end_time)]
                         ],
@@ -789,7 +789,7 @@ async function loadAdminBookings() {
             tdAct.appendChild(note);
         }
 
-        tr.append(tdId, tdDriver, tdVeh, tdLot, tdSlot, tdWin, tdAmt, tdStatus, tdAct);
+        tr.append(tdId, tdCustomer, tdVeh, tdLot, tdSlot, tdWin, tdAmt, tdStatus, tdAct);
         tbody.appendChild(tr);
     });
 

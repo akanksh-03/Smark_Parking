@@ -19,9 +19,9 @@
 
             <nav class="sp-sidebar-nav">
                 <a href="#overview" class="sp-side-link active">Overview</a>
-                <a href="#lots-slots" class="sp-side-link">Assigned Lots &amp; Slots</a>
+                <a href="#lots-slots" class="sp-side-link">Locations &amp; Spaces</a>
                 <a href="#bookings" class="sp-side-link">Bookings &amp; Arrivals</a>
-                <a href="#reports" class="sp-side-link">Reports &amp; CSV</a>
+                <a href="#reports" class="sp-side-link">Reports &amp; Exports</a>
                 <a href="#profile" class="sp-side-link">Profile &amp; Security</a>
             </nav>
 
@@ -36,8 +36,8 @@
                 <div class="d-flex align-items-center gap-2">
                     <button id="sidebarToggleBtn" type="button" class="btn btn-outline-secondary btn-sm d-lg-none" aria-label="Toggle Menu">Menu</button>
                     <div>
-                        <div class="eyebrow">OPERATOR WORKSPACE</div>
-                        <h1 id="operatorWelcome" class="h5 fw-bold mb-0">Operations Console</h1>
+                        <div class="eyebrow">OPERATIONS PORTAL</div>
+                        <h1 id="operatorWelcome" class="h5 fw-bold mb-0">Facility Operations Console</h1>
                     </div>
                 </div>
                 <div class="d-flex align-items-center gap-2">
@@ -171,7 +171,7 @@
                         <form id="opBookingFilterForm" class="row g-2 align-items-end">
                             <div class="col-md-3">
                                 <label class="form-label" for="opBookingSearch">Search</label>
-                                <input id="opBookingSearch" type="search" class="form-control form-control-sm" placeholder="ID, vehicle, driver, slot">
+                                <input id="opBookingSearch" type="search" class="form-control form-control-sm" placeholder="ID, vehicle, customer, slot">
                             </div>
                             <div class="col-6 col-md-2">
                                 <label class="form-label" for="opBookingLotFilter">Lot</label>
@@ -210,7 +210,7 @@
                             <thead>
                                 <tr>
                                     <th>ID</th>
-                                    <th>Driver</th>
+                                    <th>Customer</th>
                                     <th>Vehicle</th>
                                     <th>Lot / Slot</th>
                                     <th>Window</th>
@@ -243,7 +243,7 @@
                                 <label class="form-label small mb-1" for="opReportTo">To</label>
                                 <input id="opReportTo" type="date" class="form-control form-control-sm">
                             </div>
-                            <button type="submit" class="btn btn-primary btn-sm">Run Report</button>
+                            <button type="submit" class="btn btn-primary btn-sm">Generate Report</button>
                             <button id="opExportCsvBtn" type="button" class="btn btn-outline-success btn-sm">Export CSV</button>
                         </form>
                     </div>

@@ -130,7 +130,7 @@ async function fetchLots() {
 }
 
 async function initDashboard() {
-    const session = await requirePageSession(["driver"]);
+    const session = await requirePageSession(["customer"]);
     if (!session) return;
 
     const { user, unread_notifications } = session;

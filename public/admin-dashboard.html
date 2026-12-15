@@ -19,11 +19,11 @@
 
             <nav class="sp-sidebar-nav">
                 <a href="#overview" class="sp-side-link active">Overview &amp; Analytics</a>
-                <a href="#lots" class="sp-side-link">Parking Lots</a>
-                <a href="#slots" class="sp-side-link">Parking Spaces</a>
+                <a href="#lots" class="sp-side-link">Parking Locations</a>
+                <a href="#slots" class="sp-side-link">Slot Inventory</a>
                 <a href="#operators" class="sp-side-link">Operators &amp; Users</a>
                 <a href="#bookings" class="sp-side-link">All Bookings</a>
-                <a href="#audit" class="sp-side-link">Audit Logs</a>
+                <a href="#audit" class="sp-side-link">Activity &amp; Audit</a>
                 <a href="#profile" class="sp-side-link">Profile &amp; Security</a>
             </nav>
 
@@ -38,8 +38,8 @@
                 <div class="d-flex align-items-center gap-2">
                     <button id="sidebarToggleBtn" type="button" class="btn btn-outline-secondary btn-sm d-lg-none" aria-label="Toggle Menu">Menu</button>
                     <div>
-                        <div class="eyebrow">SYSTEM CONTROL CENTER</div>
-                        <h1 id="adminWelcome" class="h5 fw-bold mb-0">Admin Dashboard</h1>
+                        <div class="eyebrow">MANAGEMENT CONSOLE</div>
+                        <h1 id="adminWelcome" class="h5 fw-bold mb-0">Executive Overview</h1>
                     </div>
                 </div>
                 <div class="d-flex align-items-center gap-2">
@@ -73,7 +73,7 @@
                             <div class="sp-stat-card">
                                 <div class="sp-stat-label">Total Users</div>
                                 <div id="statTotalUsers" class="sp-stat-value">0</div>
-                                <div id="statUserBreakdown" class="sp-stat-sub">0 drivers · 0 ops</div>
+                                <div id="statUserBreakdown" class="sp-stat-sub">0 customers · 0 ops</div>
                             </div>
                         </div>
                         <div class="col-6 col-md-4 col-xl-2">
@@ -85,21 +85,21 @@
                         </div>
                         <div class="col-6 col-md-4 col-xl-2">
                             <div class="sp-stat-card">
-                                <div class="sp-stat-label">Live Space Status</div>
+                                <div class="sp-stat-label">Space Availability</div>
                                 <div id="statAvailableNow" class="sp-stat-value">0</div>
                                 <div id="statOccupiedNow" class="sp-stat-sub">0 occupied now</div>
                             </div>
                         </div>
                         <div class="col-6 col-md-4 col-xl-2">
                             <div class="sp-stat-card">
-                                <div class="sp-stat-label">Confirmed / Active</div>
+                                <div class="sp-stat-label">Active Reservations</div>
                                 <div id="statConfirmed" class="sp-stat-value">0</div>
                                 <div id="statActiveBookings" class="sp-stat-sub">0 currently active</div>
                             </div>
                         </div>
                         <div class="col-6 col-md-4 col-xl-2">
                             <div class="sp-stat-card">
-                                <div class="sp-stat-label">Completed / Cancelled</div>
+                                <div class="sp-stat-label">Completed Sessions</div>
                                 <div id="statCompleted" class="sp-stat-value">0</div>
                                 <div id="statCancelledNoShow" class="sp-stat-sub">0 cancelled · 0 no-show</div>
                             </div>
@@ -118,7 +118,7 @@
                         <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                             <div>
                                 <span class="eyebrow">ANALYTICS &amp; REPORTS</span>
-                                <h2 class="h4 fw-bold mb-0 mt-1">Trends, Utilization &amp; Export</h2>
+                                <h2 class="h4 fw-bold mb-0 mt-1">Performance Trends &amp; Utilization</h2>
                                 <small class="text-muted">Values reflect calculated booking amounts (no payment gateway integrated).</small>
                             </div>
                             <form id="adminReportForm" class="d-flex flex-wrap align-items-end gap-2">
@@ -138,14 +138,14 @@
                                         <option value="monthly">Monthly</option>
                                     </select>
                                 </div>
-                                <button type="submit" class="btn btn-primary btn-sm">Apply</button>
+                                <button type="submit" class="btn btn-primary btn-sm">Update Report</button>
                                 <button id="adminExportCsvBtn" type="button" class="btn btn-outline-success btn-sm">Export CSV</button>
                             </form>
                         </div>
 
                         <div class="row g-4">
                             <div class="col-lg-6">
-                                <h3 class="h6 fw-bold mb-2">Booking Volume &amp; Completed</h3>
+                                <h3 class="h6 fw-bold mb-2">Reservation Volume Trend</h3>
                                 <div class="chart-legend mb-2">
                                     <span><i class="legend-dot legend-dot-primary"></i>Total Bookings</span>
                                     <span><i class="legend-dot legend-dot-info"></i>Completed</span>
@@ -352,7 +352,7 @@
                                 <thead>
                                     <tr>
                                         <th>ID</th>
-                                        <th>Driver</th>
+                                        <th>Customer</th>
                                         <th>Vehicle</th>
                                         <th>Start</th>
                                         <th>End</th>
@@ -395,7 +395,7 @@
                                             <label class="form-label" for="newUserRole">Role</label>
                                             <select id="newUserRole" class="form-select form-select-sm">
                                                 <option value="operator">Operator</option>
-                                                <option value="driver">Driver</option>
+                                                <option value="customer">Customer</option>
                                                 <option value="admin">Admin</option>
                                             </select>
                                         </div>
@@ -412,7 +412,7 @@
 
                         <div class="col-lg-7">
                             <div class="sp-card p-3 h-100">
-                                <h3 class="h5 fw-bold mb-3">Operators Overview</h3>
+                                <h3 class="h5 fw-bold mb-3">Operator Roster</h3>
                                 <div class="sp-table-wrap">
                                     <table class="table table-sm sp-table">
                                         <thead>
@@ -433,12 +433,12 @@
 
                     <div class="sp-card p-3">
                         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                            <h3 class="h6 fw-bold mb-0">All Users (Promote, Edit, Activate/Deactivate)</h3>
+                            <h3 class="h6 fw-bold mb-0">User &amp; Role Directory</h3>
                             <div class="d-flex flex-wrap gap-2">
                                 <input id="userFilterSearch" type="search" class="form-control form-control-sm sp-filter-md" placeholder="Search name/email/phone">
                                 <select id="userFilterRole" class="form-select form-select-sm sp-w-auto">
                                     <option value="all">All roles</option>
-                                    <option value="driver">Drivers</option>
+                                    <option value="customer">Customers</option>
                                     <option value="operator">Operators</option>
                                     <option value="admin">Admins</option>
                                 </select>
@@ -486,7 +486,7 @@
                         <form id="adminBookingFilterForm" class="row g-2 align-items-end">
                             <div class="col-md-3">
                                 <label class="form-label" for="adminBookingSearch">Search</label>
-                                <input id="adminBookingSearch" type="search" class="form-control form-control-sm" placeholder="ID, driver, email, vehicle">
+                                <input id="adminBookingSearch" type="search" class="form-control form-control-sm" placeholder="ID, customer, email, vehicle">
                             </div>
                             <div class="col-6 col-md-2">
                                 <label class="form-label" for="adminBookingLot">Lot</label>
@@ -528,7 +528,7 @@
                                 <thead>
                                     <tr>
                                         <th>ID</th>
-                                        <th>Driver</th>
+                                        <th>Customer</th>
                                         <th>Vehicle</th>
                                         <th>Lot / Operator</th>
                                         <th>Slot</th>
@@ -551,7 +551,7 @@
                 <section id="audit" class="mb-5">
                     <div class="mb-3">
                         <span class="eyebrow">ACCOUNTABILITY</span>
-                        <h2 class="h4 fw-bold mb-0">Recent Activity &amp; Audit Logs</h2>
+                        <h2 class="h4 fw-bold mb-0">System Activity Log</h2>
                     </div>
                     <div class="sp-card p-3">
                         <div class="sp-table-wrap">

@@ -1,21 +1,21 @@
 # Smart Parking Management System
 
-A full-stack, role-based Smart Parking Management System built with **Node.js**, **Express 5**, **MySQL 8.0.16+**, and **Bootstrap 5**. It supports **Drivers**, **Lot Operators**, and **Administrators** with live database availability, transactional double-booking prevention, historical booking snapshots, strict booking lifecycle transitions, analytics dashboards, notifications, audit logs, and CSV exports.
+A full-stack, role-based Smart Parking Management System built with **Node.js**, **Express 5**, **MySQL 8.0.16+**, and **Bootstrap 5**. It supports **Customers**, **Lot Operators**, and **Administrators** with live database availability, transactional double-booking prevention, historical booking snapshots, strict booking lifecycle transitions, analytics dashboards, notifications, audit logs, and CSV exports.
 
 ---
 
 ## 1. Key Features
 
 ### Authentication & Security
-- Driver self-registration with password strength enforcement (8–72 UTF-8 bytes, uppercase, lowercase, digit) and `bcryptjs` hashing (12 rounds).
-- Role-based login redirects (`driver` → `/dashboard.html`, `operator` → `/operator-dashboard.html`, `admin` → `/admin-dashboard.html`).
+- Customer self-registration with password strength enforcement (8–72 UTF-8 bytes, uppercase, lowercase, digit) and `bcryptjs` hashing (12 rounds).
+- Role-based login redirects (`customer` → `/dashboard.html`, `operator` → `/operator-dashboard.html`, `admin` → `/admin-dashboard.html`).
 - `express-session` with MySQL persistent storage (`express-mysql-session`), `httpOnly` + `sameSite: "lax"` cookies, `secure` cookies enabled automatically in `NODE_ENV=production` (with `trust proxy`), session regeneration on login, and immediate session revocation when an account is deactivated.
 - Strict Content Security Policy via `helmet` (`script-src 'self'`, `style-src 'self' https://cdn.jsdelivr.net`, zero `'unsafe-inline'`, zero inline scripts or HTML `style=` attributes).
 - Synchronizer-token CSRF protection (`X-CSRF-Token` + same-origin check), `express-rate-limit`, parameterized MySQL queries, and centralized error handling.
-- Health & readiness endpoints: `GET /health` (database connectivity) and `GET /ready` (verifies all required tables and migration `003`).
+- Health & readiness endpoints: `GET /health` (database connectivity) and `GET /ready` (verifies all required tables and numbered migrations).
 - Graceful `SIGINT`/`SIGTERM` shutdown closing the HTTP server, MySQL session store, and connection pool cleanly.
 
-### Driver Module
+### Customer Module
 - **Dashboard (`dashboard.html`)**: Live database counts (active lots, spaces open right now, upcoming & completed bookings), upcoming/recent bookings, notifications panel, profile/password management, and lot discovery with search, vehicle-type-specific capacity/availability counts, max price filter, and sorting.
 - **Reservation Wizard (`booking.html`)**: Same-day, overnight, and multi-day availability lookup against MySQL bookings, slot selection (`car`, `bike`, `ev`), server-side hourly billing (rounded up per started hour, min. 1 hour), transactional `FOR UPDATE` double-booking lock, snapshot capture (`hourly_rate_at_booking`, `charged_hours`, `booked_slot_type`), and reservation receipt.
 - **My Bookings (`my-bookings.html`)**: Server-backed search, status/timeframe/date-range filters, sorting, pagination, full receipt view (showing historical rate/hours snapshot or `"Not recorded (legacy booking)"` for pre-snapshot rows), and cancellation of eligible future `confirmed` bookings.
@@ -48,7 +48,7 @@ A full-stack, role-based Smart Parking Management System built with **Node.js**,
   - To change timezone, set **both** `APP_TIMEZONE` (a fixed-offset IANA zone) and `DB_TIMEZONE_OFFSET` (matching `±HH:MM` offset) to aligned values—for example, `APP_TIMEZONE=UTC` with `DB_TIMEZONE_OFFSET=+00:00`. Startup and `/ready` fail loudly if `APP_TIMEZONE` and `DB_TIMEZONE_OFFSET` conflict, if a DST timezone is configured, or if MySQL's actual `@@session.time_zone` does not match `DB_TIMEZONE_OFFSET`.
   - Report endpoints reject invalid (`YYYY-MM-DD`) or reversed (`dateFrom > dateTo`) date ranges with `400 Bad Request`.
 - **Booking Lifecycle:**
-  - `confirmed` → `cancelled`: Allowed for drivers before `start_time`; allowed for operators/admins **only before check-in**. Once `checked_in_at` is recorded, cancellation is blocked.
+  - `confirmed` → `cancelled`: Allowed for customers before `start_time`; allowed for operators/admins **only before check-in**. Once `checked_in_at` is recorded, cancellation is blocked.
   - `confirmed` → `completed`: Allowed once `start_time` has arrived. Completing before `end_time` requires explicit boolean `early_checkout: true` (confirmed via modal in the UI).
   - `confirmed` → `no_show`: Allowed only when not checked in and at least **15 minutes** have elapsed after `start_time`.
   - Terminal states (`cancelled`, `completed`, `no_show`) never occupy slots and cannot transition further.
@@ -98,14 +98,14 @@ A full-stack, role-based Smart Parking Management System built with **Node.js**,
      ```powershell
      npm.cmd run migrate
      ```
-     See [database/migrations/README.md](database/migrations/README.md) for backup and SQL migration order (`001` → `002` → `003`).
+     See [database/migrations/README.md](database/migrations/README.md) for backup and SQL migration order (`001` → `002` → `003` → `004`).
 
 7. **Seed accounts (safe mode):**
-   - Outside `NODE_ENV=development`, `seed.js` requires explicit strong passwords in `SEED_ADMIN_PASSWORD`, `SEED_OPERATOR_PASSWORD`, and `SEED_DRIVER_PASSWORD`, rejects known demo passwords, and refuses to modify existing users with mismatched roles or inactive status.
+   - Outside `NODE_ENV=development`, `seed.js` requires explicit strong passwords in `SEED_ADMIN_PASSWORD`, `SEED_OPERATOR_PASSWORD`, and `SEED_CUSTOMER_PASSWORD`, rejects known demo passwords, and refuses to modify existing users with mismatched roles or inactive status.
    ```powershell
    $env:SEED_ADMIN_PASSWORD = "StrongAdminPassword1!"
    $env:SEED_OPERATOR_PASSWORD = "StrongOperatorPassword1!"
-   $env:SEED_DRIVER_PASSWORD = "StrongDriverPassword1!"
+   $env:SEED_CUSTOMER_PASSWORD = "StrongCustomerPassword1!"
    npm.cmd run seed
    ```
    *(Or in local development only: `$env:NODE_ENV="development"; $env:ALLOW_DEV_DEMO_PASSWORDS="true"; npm.cmd run seed`.)*

@@ -1,12 +1,13 @@
 {
   "name": "smart-parking-management-system",
   "version": "2.0.0",
-  "description": "Smart Parking Management System with Driver, Operator, and Admin workflows",
+  "description": "Smart Parking Management System with Customer, Operator, and Admin workflows",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "migrate": "node database/migrate.js",
     "seed": "node database/seed.js",
+    "seed:demo-analytics": "node database/seed-demo-analytics.js",
     "schema:verify": "node database/verify-schema-sync.js",
     "test": "node --test tests/unit.test.js tests/api.test.js",
     "test:db": "node --test tests/db.integration.test.js"

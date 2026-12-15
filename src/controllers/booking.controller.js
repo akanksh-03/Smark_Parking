@@ -15,10 +15,10 @@ const {
 } = require("../services/bookingLifecycle");
 const { logActivity, createNotification } = require("../services/audit.service");
 
-exports.getDriverSummary = async (req, res, next) => {
+exports.getCustomerSummary = async (req, res, next) => {
     try {
         const db = req.app.get("db");
-        const driverId = req.user.user_id;
+        const customerId = req.user.user_id;
         const nowSql = formatSqlDateTime(new Date());
 
         const [[stats]] = await db.execute(
@@ -35,11 +35,11 @@ exports.getDriverSummary = async (req, res, next) => {
                          AND b.start_time <= ?
                          AND b.end_time > ?
                    )) AS available_spaces_now,
-                (SELECT COUNT(*) FROM bookings WHERE driver_id = ? AND status = 'confirmed' AND end_time > ?) AS upcoming_bookings,
-                (SELECT COUNT(*) FROM bookings WHERE driver_id = ? AND status = 'completed') AS completed_bookings,
-                (SELECT COUNT(*) FROM bookings WHERE driver_id = ?) AS total_bookings,
-                (SELECT COALESCE(SUM(total_amount), 0) FROM bookings WHERE driver_id = ? AND status IN ('confirmed', 'completed')) AS total_spent`,
-            [nowSql, nowSql, driverId, nowSql, driverId, driverId, driverId]
+                (SELECT COUNT(*) FROM bookings WHERE customer_id = ? AND status = 'confirmed' AND end_time > ?) AS upcoming_bookings,
+                (SELECT COUNT(*) FROM bookings WHERE customer_id = ? AND status = 'completed') AS completed_bookings,
+                (SELECT COUNT(*) FROM bookings WHERE customer_id = ?) AS total_bookings,
+                (SELECT COALESCE(SUM(total_amount), 0) FROM bookings WHERE customer_id = ? AND status IN ('confirmed', 'completed')) AS total_spent`,
+            [nowSql, nowSql, customerId, nowSql, customerId, customerId, customerId]
         );
 
         const [upcoming] = await db.execute(
@@ -60,10 +60,10 @@ exports.getDriverSummary = async (req, res, next) => {
              FROM bookings b
              JOIN parking_slots s ON b.slot_id = s.slot_id
              JOIN parking_lots p ON s.lot_id = p.lot_id
-             WHERE b.driver_id = ? AND b.status = 'confirmed' AND b.end_time > ?
+             WHERE b.customer_id = ? AND b.status = 'confirmed' AND b.end_time > ?
              ORDER BY b.start_time ASC
              LIMIT 5`,
-            [driverId, nowSql]
+            [customerId, nowSql]
         );
 
         const [recent] = await db.execute(
@@ -84,14 +84,14 @@ exports.getDriverSummary = async (req, res, next) => {
              FROM bookings b
              JOIN parking_slots s ON b.slot_id = s.slot_id
              JOIN parking_lots p ON s.lot_id = p.lot_id
-             WHERE b.driver_id = ?
+             WHERE b.customer_id = ?
              ORDER BY b.created_at DESC, b.booking_id DESC
              LIMIT 5`,
-            [driverId]
+            [customerId]
         );
 
         return sendSuccess(res, {
-            message: "Driver dashboard summary loaded.",
+            message: "Customer dashboard summary loaded.",
             data: {
                 stats: {
                     active_lots: Number(stats.active_lots || 0),
@@ -199,7 +199,7 @@ exports.createBooking = async (req, res, next) => {
 
         const [result] = await connection.execute(
             `INSERT INTO bookings (
-                driver_id, slot_id, vehicle_number, start_time, end_time,
+                customer_id, slot_id, vehicle_number, start_time, end_time,
                 total_amount, hourly_rate_at_booking, charged_hours, booked_slot_type, status
              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed')`,
             [
@@ -227,7 +227,7 @@ exports.createBooking = async (req, res, next) => {
 
         await logActivity(connection, {
             actorId: req.user.user_id,
-            actorRole: "driver",
+            actorRole: "customer",
             action: "BOOKING_CREATED",
             entityType: "booking",
             entityId: bookingId,
@@ -309,7 +309,7 @@ exports.getMyBookings = async (req, res, next) => {
 
         const { page, limit, offset } = parsePagination(req.query, 20, 100);
 
-        const whereClauses = ["b.driver_id = ?"];
+        const whereClauses = ["b.customer_id = ?"];
         const params = [req.user.user_id];
 
         if (status && status !== "all") {
@@ -452,7 +452,7 @@ exports.getBookingDetails = async (req, res, next) => {
              FROM bookings b
              JOIN parking_slots s ON b.slot_id = s.slot_id
              JOIN parking_lots p ON s.lot_id = p.lot_id
-             WHERE b.booking_id = ? AND b.driver_id = ?`,
+             WHERE b.booking_id = ? AND b.customer_id = ?`,
             [bookingId, req.user.user_id]
         );
 
@@ -487,7 +487,7 @@ exports.cancelBooking = async (req, res, next) => {
         const [rows] = await connection.execute(
             `SELECT
                 b.booking_id,
-                b.driver_id,
+                b.customer_id,
                 b.status,
                 b.vehicle_number,
                 DATE_FORMAT(b.start_time, '%Y-%m-%d %H:%i:%s') AS start_time,
@@ -498,7 +498,7 @@ exports.cancelBooking = async (req, res, next) => {
              FROM bookings b
              JOIN parking_slots s ON b.slot_id = s.slot_id
              JOIN parking_lots p ON s.lot_id = p.lot_id
-             WHERE b.booking_id = ? AND b.driver_id = ?
+             WHERE b.booking_id = ? AND b.customer_id = ?
              FOR UPDATE`,
             [bookingId, req.user.user_id]
         );
@@ -511,7 +511,7 @@ exports.cancelBooking = async (req, res, next) => {
 
         const booking = rows[0];
         const transition = validateStatusTransition(booking, "cancelled", {
-            actorRole: "driver"
+            actorRole: "customer"
         });
 
         await connection.execute(
@@ -520,7 +520,7 @@ exports.cancelBooking = async (req, res, next) => {
                  cancelled_at = ?,
                  cancelled_by = ?,
                  status_updated_by = ?,
-                 status_note = 'Cancelled by driver'
+                 status_note = 'Cancelled by customer'
              WHERE booking_id = ?`,
             [transition.cancelledAt, req.user.user_id, req.user.user_id, bookingId]
         );
@@ -535,7 +535,7 @@ exports.cancelBooking = async (req, res, next) => {
 
         await logActivity(connection, {
             actorId: req.user.user_id,
-            actorRole: "driver",
+            actorRole: "customer",
             action: "BOOKING_CANCELLED",
             entityType: "booking",
             entityId: bookingId

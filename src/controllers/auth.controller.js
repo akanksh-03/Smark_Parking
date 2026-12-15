@@ -63,14 +63,14 @@ exports.register = async (req, res, next) => {
 
         const [result] = await db.execute(
             `INSERT INTO users (full_name, email, password_hash, phone, role, is_active)
-             VALUES (?, ?, ?, ?, 'driver', TRUE)`,
+             VALUES (?, ?, ?, ?, 'customer', TRUE)`,
             [trimmedName, normalizedEmail, passwordHash, normalizedPhone]
         );
 
         await logActivity(db, {
             actorId: result.insertId,
-            actorRole: "driver",
-            action: "DRIVER_REGISTERED",
+            actorRole: "customer",
+            action: "CUSTOMER_REGISTERED",
             entityType: "user",
             entityId: result.insertId
         });

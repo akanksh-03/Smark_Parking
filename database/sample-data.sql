@@ -1,15 +1,15 @@
 
 USE smart_parking_db;
 
--- Create a demo parking lot
+-- Create a sample parking lot
 INSERT INTO parking_lots
 (name, address, city, description, hourly_rate)
 VALUES
 (
     'Smart Parking Lot 1',
-    'Demo Campus Location',
+    'Vidyanagar Campus Location',
     'Hubballi',
-    'Demo parking facility for our project',
+    'Sample multi-slot parking facility',
     30.00
 );
 

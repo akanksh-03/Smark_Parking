@@ -9,7 +9,11 @@ const BASELINE_COLUMNS = {
         email: { types: ["VARCHAR(150)"], nullable: false },
         password_hash: { types: ["VARCHAR(255)"], nullable: false },
         phone: { types: ["VARCHAR(20)"], nullable: true },
-        role: { types: ["ENUM('driver','operator','admin')"], nullable: false, defaultValue: "driver" },
+        role: {
+            types: ["ENUM('customer','operator','admin')", "ENUM('driver','operator','admin')"],
+            nullable: false,
+            defaultValues: ["customer", "driver"]
+        },
         is_active: { types: ["BOOLEAN", "TINYINT(1)"], nullable: false, defaultValue: "1", isBoolean: true },
         created_at: { types: ["TIMESTAMP"], nullable: false, defaultValue: "CURRENT_TIMESTAMP" }
     },
@@ -33,7 +37,7 @@ const BASELINE_COLUMNS = {
     },
     bookings: {
         booking_id: { types: ["BIGINT UNSIGNED"], nullable: false, primaryKey: true, autoIncrement: true },
-        driver_id: { types: ["BIGINT UNSIGNED"], nullable: false },
+        customer_id: { types: ["BIGINT UNSIGNED"], nullable: false, aliasColumn: "driver_id" },
         slot_id: { types: ["BIGINT UNSIGNED"], nullable: false },
         vehicle_number: { types: ["VARCHAR(20)"], nullable: false },
         start_time: { types: ["DATETIME"], nullable: false },
@@ -48,7 +52,7 @@ const BASELINE_CONSTRAINTS = {
     foreignKeys: [
         { table: "parking_lots", column: "operator_id", refTable: "users", refColumn: "user_id" },
         { table: "parking_slots", column: "lot_id", refTable: "parking_lots", refColumn: "lot_id" },
-        { table: "bookings", column: "driver_id", refTable: "users", refColumn: "user_id" },
+        { table: "bookings", column: "customer_id", aliasColumns: ["customer_id", "driver_id"], refTable: "users", refColumn: "user_id" },
         { table: "bookings", column: "slot_id", refTable: "parking_slots", refColumn: "slot_id" }
     ],
     uniqueKeys: [
@@ -306,7 +310,8 @@ async function verifyBaselineTables(conn) {
         const pkCols = primaryKeysByTable.get(table);
 
         for (const [colName, spec] of Object.entries(cols)) {
-            const actual = presentCols.get(colName);
+            const actual = presentCols.get(colName) || (spec.aliasColumn ? presentCols.get(spec.aliasColumn) : null);
+            const activeColName = actual ? actual.column_name : colName;
             if (!actual) {
                 issues.push(`${table}.${colName}: missing required baseline column`);
                 continue;
@@ -315,37 +320,38 @@ async function verifyBaselineTables(conn) {
             const actualType = normalizeMysqlColumnType(actual.column_type);
             if (!spec.types.includes(actualType)) {
                 issues.push(
-                    `${table}.${colName}: data type mismatch (expected ${spec.types[0]}, got ${actualType || "unknown"})`
+                    `${table}.${activeColName}: data type mismatch (expected ${spec.types.join(" or ")}, got ${actualType || "unknown"})`
                 );
             }
 
             const actualNullable = String(actual.is_nullable || "").toUpperCase() === "YES";
             if (actualNullable !== spec.nullable) {
                 issues.push(
-                    `${table}.${colName}: nullability mismatch (expected ${spec.nullable ? "NULL" : "NOT NULL"}, got ${actualNullable ? "NULL" : "NOT NULL"})`
+                    `${table}.${activeColName}: nullability mismatch (expected ${spec.nullable ? "NULL" : "NOT NULL"}, got ${actualNullable ? "NULL" : "NOT NULL"})`
                 );
             }
 
-            if (spec.defaultValue !== undefined) {
+            if (spec.defaultValues !== undefined || spec.defaultValue !== undefined) {
                 const actualDefault = normalizeMysqlDefault(actual.column_default, spec);
-                if (actualDefault !== spec.defaultValue) {
+                const allowedDefaults = spec.defaultValues || [spec.defaultValue];
+                if (!allowedDefaults.includes(actualDefault)) {
                     issues.push(
-                        `${table}.${colName}: default value mismatch (expected '${spec.defaultValue}', got ${actualDefault === null ? "NONE" : `'${actualDefault}'`})`
+                        `${table}.${activeColName}: default value mismatch (expected '${allowedDefaults.join("' or '")}', got ${actualDefault === null ? "NONE" : `'${actualDefault}'`})`
                     );
                 }
             }
 
             if (spec.primaryKey) {
-                const isPk = String(actual.column_key || "").toUpperCase() === "PRI" || pkCols.has(colName);
+                const isPk = String(actual.column_key || "").toUpperCase() === "PRI" || pkCols.has(activeColName);
                 if (!isPk) {
-                    issues.push(`${table}.${colName}: missing PRIMARY KEY constraint`);
+                    issues.push(`${table}.${activeColName}: missing PRIMARY KEY constraint`);
                 }
             }
 
             if (spec.autoIncrement) {
                 const hasAutoInc = String(actual.extra || "").toLowerCase().includes("auto_increment");
                 if (!hasAutoInc) {
-                    issues.push(`${table}.${colName}: missing AUTO_INCREMENT attribute`);
+                    issues.push(`${table}.${activeColName}: missing AUTO_INCREMENT attribute`);
                 }
             }
         }
@@ -353,9 +359,10 @@ async function verifyBaselineTables(conn) {
 
     for (const fk of BASELINE_CONSTRAINTS.foreignKeys) {
         const list = foreignKeysByTable.get(fk.table) || [];
+        const allowedCols = fk.aliasColumns || [fk.column];
         const matched = list.some(
             (entry) =>
-                entry.column === fk.column &&
+                allowedCols.includes(entry.column) &&
                 entry.refTable === fk.refTable &&
                 entry.refColumn === fk.refColumn
         );

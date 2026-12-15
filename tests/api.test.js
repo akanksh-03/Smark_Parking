@@ -78,58 +78,58 @@ test("Authentication, RBAC, CSRF, and deactivated session revocation", async () 
     await request(app).get("/api/admin/stats").expect(401);
     await request(app).get("/api/operator/stats").expect(401);
 
-    // Public registration creates driver only (even if role='admin' passed)
+    // Public registration creates customer only (even if role='admin' passed)
     const regRes = await request(app)
         .post("/api/auth/register")
         .send({
-            full_name: "Driver One",
-            email: "driver1@test.local",
+            full_name: "Customer One",
+            email: "customer1@test.local",
             phone: "9876543210",
-            password: "DriverPass1",
+            password: "CustomerPass1",
             role: "admin"
         })
         .expect(201);
     assert.equal(regRes.body.success, true);
 
-    const driverInDb = db.state.users.find((u) => u.email === "driver1@test.local");
-    assert.equal(driverInDb.role, "driver");
+    const customerInDb = db.state.users.find((u) => u.email === "customer1@test.local");
+    assert.equal(customerInDb.role, "customer");
 
     // Duplicate email rejected
     await request(app)
         .post("/api/auth/register")
         .send({
-            full_name: "Driver Dup",
-            email: "driver1@test.local",
-            password: "DriverPass1"
+            full_name: "Customer Dup",
+            email: "customer1@test.local",
+            password: "CustomerPass1"
         })
         .expect(409);
 
     // Invalid login rejected
     await request(app)
         .post("/api/auth/login")
-        .send({ email: "driver1@test.local", password: "WrongPassword1" })
+        .send({ email: "customer1@test.local", password: "WrongPassword1" })
         .expect(401);
 
-    // Driver login succeeds & CSRF required on mutations
-    const driver = await loginAgent(app, "driver1@test.local", "DriverPass1");
-    assert.equal(driver.user.role, "driver");
+    // Customer login succeeds & CSRF required on mutations
+    const customer = await loginAgent(app, "customer1@test.local", "CustomerPass1");
+    assert.equal(customer.user.role, "customer");
 
     // Missing CSRF token blocked
-    await driver.agent.patch("/api/auth/profile").send({ full_name: "Hacker" }).expect(403);
+    await customer.agent.patch("/api/auth/profile").send({ full_name: "Hacker" }).expect(403);
 
-    // Driver cannot access Admin or Operator endpoints
-    await driver.agent.get("/api/admin/stats").expect(403);
-    await driver.agent.get("/api/operator/stats").expect(403);
+    // Customer cannot access Admin or Operator endpoints
+    await customer.agent.get("/api/admin/stats").expect(403);
+    await customer.agent.get("/api/operator/stats").expect(403);
 
-    // Admin deactivates driver -> driver's existing session is immediately invalidated
+    // Admin deactivates customer -> customer's existing session is immediately invalidated
     const admin = await loginAgent(app, "admin@test.local", "AdminPass1");
     await admin.agent
-        .patch(`/api/admin/users/${driver.user.user_id}/status`)
+        .patch(`/api/admin/users/${customer.user.user_id}/status`)
         .set("X-CSRF-Token", admin.csrfToken)
         .send({ is_active: false })
         .expect(200);
 
-    await driver.agent.get("/api/auth/me").expect(401);
+    await customer.agent.get("/api/auth/me").expect(401);
 
     // Admin cannot deactivate self
     await admin.agent
@@ -146,24 +146,24 @@ test("Authentication, RBAC, CSRF, and deactivated session revocation", async () 
     await admin.agent.get("/api/auth/me").expect(401);
 });
 
-test("End-to-end Admin, Operator (IDOR-safe), and Driver booking & lifecycle flow", async () => {
+test("End-to-end Admin, Operator (IDOR-safe), and Customer booking & lifecycle flow", async () => {
     const { app, db } = await setupSeededApp();
 
-    // Register two drivers
+    // Register two customers
     await request(app)
         .post("/api/auth/register")
-        .send({ full_name: "Driver A", email: "driverA@test.local", password: "DriverPass1" })
+        .send({ full_name: "Customer A", email: "customerA@test.local", password: "CustomerPass1" })
         .expect(201);
     await request(app)
         .post("/api/auth/register")
-        .send({ full_name: "Driver B", email: "driverB@test.local", password: "DriverPass1" })
+        .send({ full_name: "Customer B", email: "customerB@test.local", password: "CustomerPass1" })
         .expect(201);
 
     const admin = await loginAgent(app, "admin@test.local", "AdminPass1");
     const op1 = await loginAgent(app, "op1@test.local", "OperatorPass1");
     const op2 = await loginAgent(app, "op2@test.local", "OperatorPass2");
-    const driverA = await loginAgent(app, "driverA@test.local", "DriverPass1");
-    const driverB = await loginAgent(app, "driverB@test.local", "DriverPass1");
+    const customerA = await loginAgent(app, "customerA@test.local", "CustomerPass1");
+    const customerB = await loginAgent(app, "customerB@test.local", "CustomerPass1");
 
     // 1. Admin creates lot assigned to Operator One
     const lotRes = await admin.agent
@@ -211,18 +211,18 @@ test("End-to-end Admin, Operator (IDOR-safe), and Driver booking & lifecycle flo
         .send({ slot_number: "HACK1", slot_type: "car" })
         .expect(403);
 
-    // 3. Driver A checks availability and books slot1 for 2.5 hours (billed 3 hrs = INR 150)
+    // 3. Customer A checks availability and books slot1 for 2.5 hours (billed 3 hrs = INR 150)
     const start1 = futureInput(2);
     const end1 = futureInput(4.5);
 
-    const availRes = await driverA.agent
+    const availRes = await customerA.agent
         .get(`/api/parking-lots/${lotId}/availability?start=${encodeURIComponent(start1)}&end=${encodeURIComponent(end1)}`)
         .expect(200);
     assert.equal(availRes.body.data.slots.length, 2);
 
-    const bookRes = await driverA.agent
+    const bookRes = await customerA.agent
         .post("/api/bookings")
-        .set("X-CSRF-Token", driverA.csrfToken)
+        .set("X-CSRF-Token", customerA.csrfToken)
         .send({
             slot_id: slot1Id,
             vehicle_number: "ka25ab1234",
@@ -237,9 +237,9 @@ test("End-to-end Admin, Operator (IDOR-safe), and Driver booking & lifecycle flo
     assert.equal(bookRes.body.data.vehicle_number, "KA25AB1234");
 
     // 4. Overlapping booking on same slot rejected (409)
-    await driverB.agent
+    await customerB.agent
         .post("/api/bookings")
-        .set("X-CSRF-Token", driverB.csrfToken)
+        .set("X-CSRF-Token", customerB.csrfToken)
         .send({
             slot_id: slot1Id,
             vehicle_number: "KA01XY9999",
@@ -248,10 +248,10 @@ test("End-to-end Admin, Operator (IDOR-safe), and Driver booking & lifecycle flo
         })
         .expect(409);
 
-    // 5. Driver B cannot cancel Driver A's booking (IDOR check)
-    await driverB.agent
+    // 5. Customer B cannot cancel Customer A's booking (IDOR check)
+    await customerB.agent
         .patch(`/api/bookings/${bookingId}/cancel`)
-        .set("X-CSRF-Token", driverB.csrfToken)
+        .set("X-CSRF-Token", customerB.csrfToken)
         .expect(404);
 
     // 6. Admin cannot deactivate slot1 or delete slot1 while confirmed booking is active
@@ -278,15 +278,15 @@ test("End-to-end Admin, Operator (IDOR-safe), and Driver booking & lifecycle flo
         .send({ status: "cancelled" })
         .expect(403);
 
-    // 8. Driver A cancels booking -> slot becomes available again for Driver B
-    await driverA.agent
+    // 8. Customer A cancels booking -> slot becomes available again for Customer B
+    await customerA.agent
         .patch(`/api/bookings/${bookingId}/cancel`)
-        .set("X-CSRF-Token", driverA.csrfToken)
+        .set("X-CSRF-Token", customerA.csrfToken)
         .expect(200);
 
-    const bookBRes = await driverB.agent
+    const bookBRes = await customerB.agent
         .post("/api/bookings")
-        .set("X-CSRF-Token", driverB.csrfToken)
+        .set("X-CSRF-Token", customerB.csrfToken)
         .send({
             slot_id: slot1Id,
             vehicle_number: "KA01XY9999",
@@ -311,6 +311,7 @@ test("End-to-end Admin, Operator (IDOR-safe), and Driver booking & lifecycle flo
 
     // Stats & CSV Export verification
     const statsRes = await admin.agent.get("/api/admin/stats").expect(200);
+    assert.equal(statsRes.body.data.total_customers, 2);
     assert.equal(statsRes.body.data.completed_bookings, 1);
     assert.equal(statsRes.body.data.cancelled_bookings, 1);
     assert.equal(statsRes.body.data.completed_revenue, 150);
@@ -319,22 +320,22 @@ test("End-to-end Admin, Operator (IDOR-safe), and Driver booking & lifecycle flo
     assert.match(csvRes.headers["content-type"], /text\/csv/);
     assert.match(csvRes.text, /KA01XY9999/);
 
-    // Driver B received notifications
-    const notifRes = await driverB.agent.get("/api/notifications").expect(200);
+    // Customer B received notifications
+    const notifRes = await customerB.agent.get("/api/notifications").expect(200);
     assert.ok(notifRes.body.data.length >= 2);
 });
 
-test("Extended coverage: Driver filters, Operator slot permissions, Admin lot/role edits, Profile/Password, and Rate Limiter", async () => {
+test("Extended coverage: Customer filters, Operator slot permissions, Admin lot/role edits, Profile/Password, and Rate Limiter", async () => {
     const { app, db } = await setupSeededApp();
 
     await request(app)
         .post("/api/auth/register")
-        .send({ full_name: "Driver Filter", email: "dfilter@test.local", password: "DriverPass1" })
+        .send({ full_name: "Customer Filter", email: "cfilter@test.local", password: "CustomerPass1" })
         .expect(201);
 
     const admin = await loginAgent(app, "admin@test.local", "AdminPass1");
     const op1 = await loginAgent(app, "op1@test.local", "OperatorPass1");
-    const driver = await loginAgent(app, "dfilter@test.local", "DriverPass1");
+    const customer = await loginAgent(app, "cfilter@test.local", "CustomerPass1");
 
     // Admin creates two lots with different rates and permissions
     const lotARes = await admin.agent
@@ -395,34 +396,34 @@ test("Extended coverage: Driver filters, Operator slot permissions, Admin lot/ro
         .send({ slot_number: "C2", slot_type: "car" })
         .expect(201);
 
-    // Driver discovery filtering by vehicleType and maxPrice
-    const evLots = await driver.agent.get("/api/parking-lots?vehicleType=ev").expect(200);
+    // Customer discovery filtering by vehicleType and maxPrice
+    const evLots = await customer.agent.get("/api/parking-lots?vehicleType=ev").expect(200);
     assert.equal(evLots.body.data.length, 1);
     assert.equal(evLots.body.data[0].name, "Beta EV Hub");
 
-    const cheapLots = await driver.agent.get("/api/parking-lots?maxPrice=50").expect(200);
+    const cheapLots = await customer.agent.get("/api/parking-lots?maxPrice=50").expect(200);
     assert.equal(cheapLots.body.data.length, 1);
     assert.equal(cheapLots.body.data[0].name, "Alpha Lot");
 
-    // Driver profile update & password change
-    await driver.agent
+    // Customer profile update & password change
+    await customer.agent
         .patch("/api/auth/profile")
-        .set("X-CSRF-Token", driver.csrfToken)
-        .send({ full_name: "Driver Renamed", phone: "9988776655" })
+        .set("X-CSRF-Token", customer.csrfToken)
+        .send({ full_name: "Customer Renamed", phone: "9988776655" })
         .expect(200);
 
-    await driver.agent
+    await customer.agent
         .patch("/api/auth/password")
-        .set("X-CSRF-Token", driver.csrfToken)
-        .send({ current_password: "DriverPass1", new_password: "NewDriverPass2" })
+        .set("X-CSRF-Token", customer.csrfToken)
+        .send({ current_password: "CustomerPass1", new_password: "NewCustomerPass2" })
         .expect(200);
 
     // Old password fails, new password succeeds
     await request(app)
         .post("/api/auth/login")
-        .send({ email: "dfilter@test.local", password: "DriverPass1" })
+        .send({ email: "cfilter@test.local", password: "CustomerPass1" })
         .expect(401);
-    await loginAgent(app, "dfilter@test.local", "NewDriverPass2");
+    await loginAgent(app, "cfilter@test.local", "NewCustomerPass2");
 
     // Admin creates a new operator and promotes/demotes safely
     const newOpRes = await admin.agent
@@ -437,7 +438,7 @@ test("Extended coverage: Driver filters, Operator slot permissions, Admin lot/ro
         .expect(201);
     const op3Id = newOpRes.body.data.user_id;
 
-    // Assign lotB to op3, then demote op3 to driver -> lotB unassigned safely
+    // Assign lotB to op3, then demote op3 to customer -> lotB unassigned safely
     await admin.agent
         .patch(`/api/admin/parking-lots/${lotBId}`)
         .set("X-CSRF-Token", admin.csrfToken)
@@ -447,7 +448,7 @@ test("Extended coverage: Driver filters, Operator slot permissions, Admin lot/ro
     await admin.agent
         .patch(`/api/admin/users/${op3Id}`)
         .set("X-CSRF-Token", admin.csrfToken)
-        .send({ role: "driver" })
+        .send({ role: "customer" })
         .expect(200);
 
     const lotBAfter = db.state.parking_lots.find((l) => l.lot_id === lotBId);
@@ -513,17 +514,17 @@ test("Static pages, JS/CSS assets, CSP compliance (no inline scripts), and /heal
 
     const readyRes = await request(app).get("/ready").expect(200);
     assert.equal(readyRes.body.status, "ready");
-    assert.equal(readyRes.body.latestMigration, "003");
-    assert.deepEqual(readyRes.body.appliedMigrations, ["001", "002", "003"]);
+    assert.equal(readyRes.body.latestMigration, "004");
+    assert.deepEqual(readyRes.body.appliedMigrations, ["001", "002", "003", "004"]);
     assert.equal(readyRes.body.sessionTimeZone, "+05:30");
 
-    // Verify /ready returns 503 if 003 exists while earlier migrations (001, 002) are missing
+    // Verify /ready returns 503 if 004 exists while earlier migrations (001, 002, 003) are missing
     const partialMigApp = createApp({
         db: {
             ...db,
             async query(sql, params) {
                 if (sql.toUpperCase().includes("FROM SCHEMA_MIGRATIONS")) {
-                    return [[{ version: "003" }], []];
+                    return [[{ version: "004" }], []];
                 }
                 return db.query(sql, params);
             }
@@ -532,8 +533,8 @@ test("Static pages, JS/CSS assets, CSP compliance (no inline scripts), and /heal
     });
     const partialMigRes = await request(partialMigApp).get("/ready").expect(503);
     assert.equal(partialMigRes.body.status, "not_ready");
-    assert.deepEqual(partialMigRes.body.missingMigrations, ["001", "002"]);
-    assert.match(partialMigRes.body.message, /001, 002/);
+    assert.deepEqual(partialMigRes.body.missingMigrations, ["001", "002", "003"]);
+    assert.match(partialMigRes.body.message, /001, 002, 003/);
 
     // Verify /ready returns 503 when MySQL session timezone mismatches DB_TIMEZONE_OFFSET
     const tzMismatchApp = createApp({
@@ -581,12 +582,12 @@ test("Vehicle-type availability counts, occupancy windows, snapshots, lifecycle,
 
     await request(app)
         .post("/api/auth/register")
-        .send({ full_name: "Driver Snap", email: "snap@test.local", password: "DriverPass1" })
+        .send({ full_name: "Customer Snap", email: "snap@test.local", password: "CustomerPass1" })
         .expect(201);
 
     const admin = await loginAgent(app, "admin@test.local", "AdminPass1");
     const op1 = await loginAgent(app, "op1@test.local", "OperatorPass1");
-    const driver = await loginAgent(app, "snap@test.local", "DriverPass1");
+    const customer = await loginAgent(app, "snap@test.local", "CustomerPass1");
 
     // Create Lot 1 (mixed car/bike/ev) and Lot 2 (cars only)
     const lot1Res = await admin.agent
@@ -609,7 +610,7 @@ test("Vehicle-type availability counts, occupancy windows, snapshots, lifecycle,
     const lot2Car = (await admin.agent.post(`/api/admin/parking-lots/${lot2Id}/slots`).set("X-CSRF-Token", admin.csrfToken).send({ slot_number: "C01", slot_type: "car" }).expect(201)).body.data.slot_id;
 
     // 1. Vehicle-type filter counts only matching slots (not all 3 slots)
-    const evList = await driver.agent.get("/api/parking-lots?vehicleType=ev").expect(200);
+    const evList = await customer.agent.get("/api/parking-lots?vehicleType=ev").expect(200);
     assert.equal(evList.body.data.length, 1);
     assert.equal(evList.body.data[0].total_slots, 1);
     assert.equal(evList.body.data[0].available_slots, 1);
@@ -618,32 +619,32 @@ test("Vehicle-type availability counts, occupancy windows, snapshots, lifecycle,
     // 2. Book EV slot and Car slot in future window; lot2Car active right now
     const winStart = futureInput(2);
     const winEnd = futureInput(4);
-    const evBookingId = (await driver.agent
+    const evBookingId = (await customer.agent
         .post("/api/bookings")
-        .set("X-CSRF-Token", driver.csrfToken)
+        .set("X-CSRF-Token", customer.csrfToken)
         .send({ slot_id: ev1, vehicle_number: "KA25EV1001", start_time: winStart, end_time: winEnd })
         .expect(201)).body.data.booking_id;
 
     // For that window: Mixed Hub has 0 EV slots available, 2 total non-EV slots still open
-    const evInWindow = await driver.agent
+    const evInWindow = await customer.agent
         .get(`/api/parking-lots?vehicleType=ev&start=${encodeURIComponent(winStart)}&end=${encodeURIComponent(winEnd)}`)
         .expect(200);
     assert.equal(evInWindow.body.data[0].total_slots, 1);
     assert.equal(evInWindow.body.data[0].available_slots, 0);
 
     // Without time window ("Available Now"), ev1 is NOT occupied right now, so available_slots is 1
-    const evNow = await driver.agent.get("/api/parking-lots?vehicleType=ev").expect(200);
+    const evNow = await customer.agent.get("/api/parking-lots?vehicleType=ev").expect(200);
     assert.equal(evNow.body.data[0].available_slots, 1);
     assert.equal(evNow.body.data[0].availability_mode, "now");
 
     // Partially vs completely occupied lot in a window
-    await driver.agent
+    await customer.agent
         .post("/api/bookings")
-        .set("X-CSRF-Token", driver.csrfToken)
+        .set("X-CSRF-Token", customer.csrfToken)
         .send({ slot_id: lot2Car, vehicle_number: "KA25CC2002", start_time: winStart, end_time: winEnd })
         .expect(201);
 
-    const sortedAvail = await driver.agent
+    const sortedAvail = await customer.agent
         .get(`/api/parking-lots?sort=availability_desc&start=${encodeURIComponent(winStart)}&end=${encodeURIComponent(winEnd)}`)
         .expect(200);
     // Mixed Hub has 2 of 3 open (car1, bike1); Car Only Lot is completely occupied (0 of 1 open)
@@ -653,19 +654,19 @@ test("Vehicle-type availability counts, occupancy windows, snapshots, lifecycle,
     assert.equal(sortedAvail.body.data[1].available_slots, 0);
 
     // Cancelling evBookingId releases EV availability for that window
-    await driver.agent
+    await customer.agent
         .patch(`/api/bookings/${evBookingId}/cancel`)
-        .set("X-CSRF-Token", driver.csrfToken)
+        .set("X-CSRF-Token", customer.csrfToken)
         .expect(200);
-    const evAfterCancel = await driver.agent
+    const evAfterCancel = await customer.agent
         .get(`/api/parking-lots?vehicleType=ev&start=${encodeURIComponent(winStart)}&end=${encodeURIComponent(winEnd)}`)
         .expect(200);
     assert.equal(evAfterCancel.body.data[0].available_slots, 1);
 
     // 3. Snapshot preservation: book car1 at INR 50/hr, then mutate lot rate & slot type
-    const snapBookingId = (await driver.agent
+    const snapBookingId = (await customer.agent
         .post("/api/bookings")
-        .set("X-CSRF-Token", driver.csrfToken)
+        .set("X-CSRF-Token", customer.csrfToken)
         .send({ slot_id: car1, vehicle_number: "KA25SN3003", start_time: winStart, end_time: winEnd })
         .expect(201)).body.data.booking_id;
 
@@ -680,7 +681,7 @@ test("Vehicle-type availability counts, occupancy windows, snapshots, lifecycle,
         .send({ slot_type: "ev" })
         .expect(200);
 
-    const detailRes = await driver.agent.get(`/api/bookings/${snapBookingId}`).expect(200);
+    const detailRes = await customer.agent.get(`/api/bookings/${snapBookingId}`).expect(200);
     assert.equal(detailRes.body.data.hourly_rate_at_booking, 50);
     assert.equal(detailRes.body.data.charged_hours, 2);
     assert.equal(detailRes.body.data.booked_slot_type, "car");
@@ -690,7 +691,7 @@ test("Vehicle-type availability counts, occupancy windows, snapshots, lifecycle,
     // Legacy record with NULL snapshot fields must keep NULL (not fabricate)
     db.state.bookings.push({
         booking_id: db.state.seq.bookings++,
-        driver_id: driver.user.user_id,
+        customer_id: customer.user.user_id,
         slot_id: bike1,
         vehicle_number: "KA25OLD001",
         start_time: "2026-01-01 10:00:00",
@@ -709,7 +710,7 @@ test("Vehicle-type availability counts, occupancy windows, snapshots, lifecycle,
         created_at: "2026-01-01 09:00:00"
     });
     const legacyId = db.state.bookings[db.state.bookings.length - 1].booking_id;
-    const legacyRes = await driver.agent.get(`/api/bookings/${legacyId}`).expect(200);
+    const legacyRes = await customer.agent.get(`/api/bookings/${legacyId}`).expect(200);
     assert.equal(legacyRes.body.data.hourly_rate_at_booking, null);
     assert.equal(legacyRes.body.data.charged_hours, null);
     assert.equal(legacyRes.body.data.booked_slot_type, null);

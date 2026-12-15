@@ -1,5 +1,5 @@
 -- Smart Parking Management System - Fresh-Install Schema Snapshot (v2.0)
--- SOURCE OF TRUTH: Numbered migrations in database/migrations/ (001 -> 002 -> 003).
+-- SOURCE OF TRUTH: Numbered migrations in database/migrations/ (001 -> 002 -> 003 -> 004).
 -- Do not modify schema.sql independently without updating database/migrations/ and running `npm.cmd run schema:verify`.
 -- For upgrading an existing database without data loss, execute: npm.cmd run migrate
 
@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS users (
     email VARCHAR(150) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
     phone VARCHAR(20),
-    role ENUM('driver', 'operator', 'admin') NOT NULL DEFAULT 'driver',
+    role ENUM('customer', 'operator', 'admin') NOT NULL DEFAULT 'customer',
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS parking_slots (
 
 CREATE TABLE IF NOT EXISTS bookings (
     booking_id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    driver_id BIGINT UNSIGNED NOT NULL,
+    customer_id BIGINT UNSIGNED NOT NULL,
     slot_id BIGINT UNSIGNED NOT NULL,
     vehicle_number VARCHAR(20) NOT NULL,
     start_time DATETIME NOT NULL,
@@ -80,7 +80,7 @@ CREATE TABLE IF NOT EXISTS bookings (
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT chk_booking_time CHECK (end_time > start_time),
     CONSTRAINT chk_booking_amount CHECK (total_amount >= 0),
-    CONSTRAINT fk_booking_driver FOREIGN KEY (driver_id)
+    CONSTRAINT fk_booking_customer FOREIGN KEY (customer_id)
         REFERENCES users(user_id),
     CONSTRAINT fk_booking_slot FOREIGN KEY (slot_id)
         REFERENCES parking_slots(slot_id),
@@ -89,7 +89,7 @@ CREATE TABLE IF NOT EXISTS bookings (
     CONSTRAINT fk_booking_status_updated_by FOREIGN KEY (status_updated_by)
         REFERENCES users(user_id) ON DELETE SET NULL,
     INDEX idx_slot_booking_time (slot_id, status, start_time, end_time),
-    INDEX idx_driver_bookings (driver_id, created_at),
+    INDEX idx_customer_bookings (customer_id, created_at),
     INDEX idx_booking_status_start (status, start_time),
     INDEX idx_bookings_created_at (created_at),
     INDEX idx_bookings_vehicle (vehicle_number)
@@ -114,7 +114,7 @@ CREATE TABLE IF NOT EXISTS notifications (
 CREATE TABLE IF NOT EXISTS activity_logs (
     log_id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     actor_id BIGINT UNSIGNED NULL,
-    actor_role ENUM('driver', 'operator', 'admin', 'system') NOT NULL DEFAULT 'system',
+    actor_role ENUM('customer', 'operator', 'admin', 'system') NOT NULL DEFAULT 'system',
     action VARCHAR(80) NOT NULL,
     entity_type VARCHAR(50) NOT NULL,
     entity_id BIGINT UNSIGNED NULL,
@@ -136,4 +136,5 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 INSERT IGNORE INTO schema_migrations (version, description) VALUES
     ('001', 'Initial Smart Parking schema'),
     ('002', 'Booking lifecycle, operator permissions, notifications, and activity logs'),
-    ('003', 'Booking snapshot fields (hourly_rate_at_booking, charged_hours, booked_slot_type)');
+    ('003', 'Booking snapshot fields (hourly_rate_at_booking, charged_hours, booked_slot_type)'),
+    ('004', 'Rename driver role and driver_id identifiers to customer and customer_id');

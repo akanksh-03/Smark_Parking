@@ -253,48 +253,46 @@ function extractTablesFromCreateStatements(rawSql) {
 
 function applyAlterStatementsToModel(tables, rawSql) {
     const sqlText = stripSqlComments(rawSql);
-
-    // ALTER TABLE <table> ADD COLUMN <col> <definition>;
-    const addColRegex = /ALTER\s+TABLE\s+([a-zA-Z0-9_]+)\s+ADD\s+COLUMN\s+([a-zA-Z0-9_]+)\s+([\s\S]*?);/gi;
+    const alterRegex = /ALTER\s+TABLE\s+([a-zA-Z0-9_]+)\s+([\s\S]*?);/gi;
     let m;
-    while ((m = addColRegex.exec(sqlText)) !== null) {
-        const table = tables.get(m[1]);
-        if (!table) throw new Error(`Migration alters unknown table '${m[1]}'.`);
-        table.cols.set(m[2], parseColumnDefinition(m[3]));
-    }
 
-    // ALTER TABLE <table> ADD [UNIQUE] INDEX <name> (<cols>);
-    const addIdxRegex = /ALTER\s+TABLE\s+([a-zA-Z0-9_]+)\s+ADD\s+(UNIQUE\s+)?(?:INDEX|KEY)\s+([a-zA-Z0-9_]+)\s*\(([^)]+)\)\s*;/gi;
-    while ((m = addIdxRegex.exec(sqlText)) !== null) {
-        const table = tables.get(m[1]);
-        if (!table) throw new Error(`Migration adds index to unknown table '${m[1]}'.`);
-        table.indexes.set(m[3], {
-            unique: Boolean(m[2]),
-            columns: m[4].split(",").map((c) => c.trim())
-        });
-    }
+    while ((m = alterRegex.exec(sqlText)) !== null) {
+        const tableName = m[1];
+        const actionSql = normalizeSqlFragment(m[2]);
+        const table = tables.get(tableName);
+        if (!table) {
+            throw new Error(`Migration alters unknown table '${tableName}'.`);
+        }
 
-    // ALTER TABLE <table> ADD CONSTRAINT <name> FOREIGN KEY (<cols>) REFERENCES <refTable>(<refCols>) [ON DELETE ...];
-    const addFkRegex = /ALTER\s+TABLE\s+([a-zA-Z0-9_]+)\s+ADD\s+CONSTRAINT\s+([a-zA-Z0-9_]+)\s+FOREIGN\s+KEY\s*\(([^)]+)\)\s+REFERENCES\s+([a-zA-Z0-9_]+)\s*\(([^)]+)\)(?:\s+ON\s+DELETE\s+(SET\s+NULL|CASCADE|RESTRICT|NO\s+ACTION))?\s*;/gi;
-    while ((m = addFkRegex.exec(sqlText)) !== null) {
-        const table = tables.get(m[1]);
-        if (!table) throw new Error(`Migration adds FK to unknown table '${m[1]}'.`);
-        table.foreignKeys.set(m[2], {
-            columns: m[3].split(",").map((c) => c.trim()),
-            refTable: m[4],
-            refColumns: m[5].split(",").map((c) => c.trim()),
-            onDelete: m[6] ? m[6].replace(/\s+/g, " ").toUpperCase() : "RESTRICT"
-        });
-    }
-
-    // ALTER TABLE <table> ADD CONSTRAINT <name> CHECK (<expr>);
-    const addChkRegex = /ALTER\s+TABLE\s+([a-zA-Z0-9_]+)\s+ADD\s+CONSTRAINT\s+([a-zA-Z0-9_]+)\s+CHECK\s*\(([\s\S]*?)\)\s*;/gi;
-    while ((m = addChkRegex.exec(sqlText)) !== null) {
-        const table = tables.get(m[1]);
-        if (!table) throw new Error(`Migration adds CHECK constraint to unknown table '${m[1]}'.`);
-        table.checks.set(m[2], {
-            expression: m[3].replace(/\s+/g, " ").trim().toUpperCase()
-        });
+        let match;
+        if ((match = /^ADD\s+COLUMN\s+([a-zA-Z0-9_]+)\s+([\s\S]+)$/i.exec(actionSql))) {
+            table.cols.set(match[1], parseColumnDefinition(match[2]));
+        } else if ((match = /^MODIFY\s+COLUMN\s+([a-zA-Z0-9_]+)\s+([\s\S]+)$/i.exec(actionSql))) {
+            table.cols.set(match[1], parseColumnDefinition(match[2]));
+        } else if ((match = /^CHANGE\s+COLUMN\s+([a-zA-Z0-9_]+)\s+([a-zA-Z0-9_]+)\s+([\s\S]+)$/i.exec(actionSql))) {
+            table.cols.delete(match[1]);
+            table.cols.set(match[2], parseColumnDefinition(match[3]));
+        } else if ((match = /^DROP\s+(?:INDEX|KEY)\s+([a-zA-Z0-9_]+)$/i.exec(actionSql))) {
+            table.indexes.delete(match[1]);
+        } else if ((match = /^DROP\s+FOREIGN\s+KEY\s+([a-zA-Z0-9_]+)$/i.exec(actionSql))) {
+            table.foreignKeys.delete(match[1]);
+        } else if ((match = /^ADD\s+(UNIQUE\s+)?(?:INDEX|KEY)\s+([a-zA-Z0-9_]+)\s*\(([^)]+)\)$/i.exec(actionSql))) {
+            table.indexes.set(match[2], {
+                unique: Boolean(match[1]),
+                columns: match[3].split(",").map((c) => c.trim())
+            });
+        } else if ((match = /^ADD\s+CONSTRAINT\s+([a-zA-Z0-9_]+)\s+FOREIGN\s+KEY\s*\(([^)]+)\)\s+REFERENCES\s+([a-zA-Z0-9_]+)\s*\(([^)]+)\)(?:\s+ON\s+DELETE\s+(SET\s+NULL|CASCADE|RESTRICT|NO\s+ACTION))?$/i.exec(actionSql))) {
+            table.foreignKeys.set(match[1], {
+                columns: match[2].split(",").map((c) => c.trim()),
+                refTable: match[3],
+                refColumns: match[4].split(",").map((c) => c.trim()),
+                onDelete: match[5] ? match[5].replace(/\s+/g, " ").toUpperCase() : "RESTRICT"
+            });
+        } else if ((match = /^ADD\s+CONSTRAINT\s+([a-zA-Z0-9_]+)\s+CHECK\s*\(([\s\S]+)\)$/i.exec(actionSql))) {
+            table.checks.set(match[1], {
+                expression: match[2].replace(/\s+/g, " ").trim().toUpperCase()
+            });
+        }
     }
 }
 

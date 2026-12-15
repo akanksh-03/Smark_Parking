@@ -10,7 +10,7 @@ const DATE_ONLY_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
 const DATETIME_REGEX = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/;
 
 const VALID_SLOT_TYPES = ["car", "bike", "ev"];
-const VALID_ROLES = ["driver", "operator", "admin"];
+const VALID_ROLES = ["customer", "operator", "admin"];
 const VALID_BOOKING_STATUSES = ["confirmed", "cancelled", "completed", "no_show"];
 
 function parsePositiveInt(value) {
