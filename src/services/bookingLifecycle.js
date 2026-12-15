@@ -100,7 +100,7 @@ function validateStatusTransition(booking, targetStatus, options = {}) {
                 "Cannot cancel a booking after the vehicle has checked in. Complete the session instead."
             );
         }
-        if (actorRole === "driver" && start <= now) {
+        if (actorRole === "customer" && start <= now) {
             throw new AppError(
                 409,
                 "Booking cannot be cancelled after its start time has passed."

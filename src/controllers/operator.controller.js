@@ -479,7 +479,7 @@ exports.getAssignedBookings = async (req, res, next) => {
         const [[countRow]] = await db.execute(
             `SELECT COUNT(*) AS total
              FROM bookings b
-             JOIN users u ON b.driver_id = u.user_id
+             JOIN users u ON b.customer_id = u.user_id
              JOIN parking_slots s ON b.slot_id = s.slot_id
              JOIN parking_lots p ON s.lot_id = p.lot_id
              WHERE ${whereSql}`,
@@ -489,9 +489,9 @@ exports.getAssignedBookings = async (req, res, next) => {
         const [bookings] = await db.execute(
             `SELECT
                 b.booking_id,
-                u.full_name AS driver_name,
-                u.phone AS driver_phone,
-                u.email AS driver_email,
+                u.full_name AS customer_name,
+                u.phone AS customer_phone,
+                u.email AS customer_email,
                 b.vehicle_number,
                 p.lot_id,
                 p.name AS parking_lot,
@@ -509,7 +509,7 @@ exports.getAssignedBookings = async (req, res, next) => {
                 b.status,
                 b.status_note
              FROM bookings b
-             JOIN users u ON b.driver_id = u.user_id
+             JOIN users u ON b.customer_id = u.user_id
              JOIN parking_slots s ON b.slot_id = s.slot_id
              JOIN parking_lots p ON s.lot_id = p.lot_id
              WHERE ${whereSql}
@@ -578,7 +578,7 @@ exports.updateBookingStatus = async (req, res, next) => {
         const [rows] = await connection.execute(
             `SELECT
                 b.booking_id,
-                b.driver_id,
+                b.customer_id,
                 b.status,
                 b.vehicle_number,
                 DATE_FORMAT(b.start_time, '%Y-%m-%d %H:%i:%s') AS start_time,
@@ -636,7 +636,7 @@ exports.updateBookingStatus = async (req, res, next) => {
                 [transition.checkedInAt, transition.completedAt, req.user.user_id, sanitizedNote || "Completed by operator", bookingId]
             );
             await createNotification(connection, {
-                userId: booking.driver_id,
+                userId: booking.customer_id,
                 title: "Parking Session Completed",
                 message: `Your booking #${bookingId} at ${booking.parking_lot} (Slot ${booking.slot_number}) has been marked completed.`,
                 type: "booking_completed",
@@ -653,7 +653,7 @@ exports.updateBookingStatus = async (req, res, next) => {
                 [req.user.user_id, sanitizedNote || "Marked no-show by operator", bookingId]
             );
             await createNotification(connection, {
-                userId: booking.driver_id,
+                userId: booking.customer_id,
                 title: "Booking Marked No-Show",
                 message: `Booking #${bookingId} at ${booking.parking_lot} (Slot ${booking.slot_number}) was marked as no-show after the arrival grace period.`,
                 type: "booking_no_show",
@@ -672,7 +672,7 @@ exports.updateBookingStatus = async (req, res, next) => {
                 [transition.cancelledAt, req.user.user_id, req.user.user_id, sanitizedNote || "Cancelled by lot operator", bookingId]
             );
             await createNotification(connection, {
-                userId: booking.driver_id,
+                userId: booking.customer_id,
                 title: "Booking Cancelled by Operator",
                 message: `Booking #${bookingId} at ${booking.parking_lot} was cancelled by the lot operator.`,
                 type: "booking_cancelled",
@@ -770,7 +770,7 @@ exports.exportOperatorReportCsv = async (req, res, next) => {
                 p.name AS parking_lot,
                 s.slot_number,
                 COALESCE(b.booked_slot_type, s.slot_type) AS slot_type,
-                u.full_name AS driver_name,
+                u.full_name AS customer_name,
                 b.vehicle_number,
                 DATE_FORMAT(b.start_time, '%Y-%m-%d %H:%i:%s') AS start_time,
                 DATE_FORMAT(b.end_time, '%Y-%m-%d %H:%i:%s') AS end_time,
@@ -779,7 +779,7 @@ exports.exportOperatorReportCsv = async (req, res, next) => {
                 b.total_amount,
                 b.status
              FROM bookings b
-             JOIN users u ON b.driver_id = u.user_id
+             JOIN users u ON b.customer_id = u.user_id
              JOIN parking_slots s ON b.slot_id = s.slot_id
              JOIN parking_lots p ON s.lot_id = p.lot_id
              WHERE p.operator_id = ?
@@ -790,7 +790,7 @@ exports.exportOperatorReportCsv = async (req, res, next) => {
         );
 
         const header = [
-            "Booking ID", "Parking Lot", "Slot", "Booked Slot Type", "Driver",
+            "Booking ID", "Parking Lot", "Slot", "Booked Slot Type", "Customer",
             "Vehicle Number", "Start Time", "End Time", "Hourly Rate Snapshot (INR)",
             "Charged Hours", "Booking Amount (INR)", "Status"
         ];
@@ -801,7 +801,7 @@ exports.exportOperatorReportCsv = async (req, res, next) => {
                 r.parking_lot,
                 r.slot_number,
                 r.slot_type,
-                r.driver_name,
+                r.customer_name,
                 r.vehicle_number,
                 r.start_time,
                 r.end_time,

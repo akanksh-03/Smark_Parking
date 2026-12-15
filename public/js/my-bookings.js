@@ -226,7 +226,7 @@ async function loadBookings() {
 }
 
 async function initMyBookings() {
-    const session = await requirePageSession(["driver"]);
+    const session = await requirePageSession(["customer"]);
     if (!session) return;
 
     document.getElementById("logoutBtn").addEventListener("click", (e) => logoutUser(e.currentTarget));

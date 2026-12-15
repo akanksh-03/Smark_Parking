@@ -56,14 +56,14 @@ function createMockDb() {
         }
 
         if (upper.includes("FROM SCHEMA_MIGRATIONS")) {
-            return [[{ version: "001" }, { version: "002" }, { version: "003" }], []];
+            return [[{ version: "001" }, { version: "002" }, { version: "003" }, { version: "004" }], []];
         }
 
         // --- USERS ---
         if (upper.startsWith("INSERT INTO USERS")) {
             const [full_name, email, password_hash, phone] = params;
-            const roleMatch = /VALUES \(\?, \?, \?, \?, '(driver|operator|admin)'/.exec(sql);
-            const role = roleMatch ? roleMatch[1] : params[4] || "driver";
+            const roleMatch = /VALUES \(\?, \?, \?, \?, '(customer|operator|admin)'/.exec(sql);
+            const role = roleMatch ? roleMatch[1] : params[4] || "customer";
             if (state.users.some((u) => u.email === email)) {
                 const err = new Error("Duplicate entry");
                 err.code = "ER_DUP_ENTRY";
@@ -109,7 +109,7 @@ function createMockDb() {
             const rows = filtered.slice(offset, offset + limit).map((u) => ({
                 ...u,
                 assigned_lots_count: state.parking_lots.filter((l) => l.operator_id === u.user_id).length,
-                bookings_count: state.bookings.filter((b) => b.driver_id === u.user_id).length
+                bookings_count: state.bookings.filter((b) => b.customer_id === u.user_id).length
             }));
             return [rows, []];
         }
@@ -502,7 +502,7 @@ function createMockDb() {
 
         if (upper.startsWith("INSERT INTO BOOKINGS")) {
             const [
-                driver_id,
+                customer_id,
                 slot_id,
                 vehicle_number,
                 start_time,
@@ -514,7 +514,7 @@ function createMockDb() {
             ] = params;
             const booking = {
                 booking_id: state.seq.bookings++,
-                driver_id: Number(driver_id),
+                customer_id: Number(customer_id),
                 slot_id: Number(slot_id),
                 vehicle_number,
                 start_time,
@@ -536,9 +536,9 @@ function createMockDb() {
             return [{ insertId: booking.booking_id, affectedRows: 1 }, []];
         }
 
-        if (upper.includes("FROM BOOKINGS B JOIN PARKING_SLOTS S ON B.SLOT_ID = S.SLOT_ID JOIN PARKING_LOTS P ON S.LOT_ID = P.LOT_ID WHERE B.BOOKING_ID = ? AND B.DRIVER_ID = ?")) {
-            const [bookingId, driverId] = params;
-            const b = state.bookings.find((x) => x.booking_id === Number(bookingId) && x.driver_id === Number(driverId));
+        if (upper.includes("FROM BOOKINGS B JOIN PARKING_SLOTS S ON B.SLOT_ID = S.SLOT_ID JOIN PARKING_LOTS P ON S.LOT_ID = P.LOT_ID WHERE B.BOOKING_ID = ? AND B.CUSTOMER_ID = ?")) {
+            const [bookingId, customerId] = params;
+            const b = state.bookings.find((x) => x.booking_id === Number(bookingId) && x.customer_id === Number(customerId));
             if (!b) return [[], []];
             const s = state.parking_slots.find((x) => x.slot_id === b.slot_id);
             const p = state.parking_lots.find((x) => x.lot_id === s.lot_id);
@@ -596,8 +596,8 @@ function createMockDb() {
             return [{ affectedRows: 1 }, []];
         }
 
-        if (upper.includes("FROM BOOKINGS B") && upper.includes("WHERE B.DRIVER_ID = ?")) {
-            const rows = filterJoinedBookings(sql, params, { driverId: Number(params[0]) });
+        if (upper.includes("FROM BOOKINGS B") && upper.includes("WHERE B.CUSTOMER_ID = ?")) {
+            const rows = filterJoinedBookings(sql, params, { customerId: Number(params[0]) });
             if (upper.startsWith("SELECT COUNT(*) AS TOTAL")) return [[{ total: rows.length }], []];
             const { limit, offset } = extractLimitOffset(sql);
             return [rows.slice(offset, offset + limit), []];
@@ -619,14 +619,14 @@ function createMockDb() {
 
         // --- STATS ---
         if (upper.includes("AS ACTIVE_LOTS") && upper.includes("AS AVAILABLE_SPACES_NOW")) {
-            const driverId = Number(params[2]);
+            const customerId = Number(params[2]);
             const now = params[0] || nowSql();
             const activeLots = state.parking_lots.filter((l) => l.is_active).length;
             const availNow = state.parking_slots.filter((s) => {
                 const l = state.parking_lots.find((x) => x.lot_id === s.lot_id);
                 return s.is_active && l && l.is_active && !state.bookings.some((b) => b.slot_id === s.slot_id && b.status === "confirmed" && b.start_time <= now && b.end_time > now);
             }).length;
-            const mine = state.bookings.filter((b) => b.driver_id === driverId);
+            const mine = state.bookings.filter((b) => b.customer_id === customerId);
             return [[{
                 active_lots: activeLots,
                 available_spaces_now: availNow,
@@ -668,7 +668,7 @@ function createMockDb() {
             return [[{
                 total_users: state.users.length,
                 active_users: state.users.filter((u) => u.is_active).length,
-                total_drivers: state.users.filter((u) => u.role === "driver").length,
+                total_customers: state.users.filter((u) => u.role === "customer").length,
                 total_operators: state.users.filter((u) => u.role === "operator").length,
                 total_admins: state.users.filter((u) => u.role === "admin").length,
                 total_lots: state.parking_lots.length,
@@ -789,10 +789,10 @@ function createMockDb() {
         if (upper.includes("FROM PARKING_SLOTS S LEFT JOIN BOOKINGS B ON S.SLOT_ID = B.SLOT_ID")) {
             return [[{ slot_type: "car", bookings_count: state.bookings.length, completed_revenue: 0 }], []];
         }
-        if (upper.includes("FROM BOOKINGS B JOIN USERS U ON B.DRIVER_ID = U.USER_ID JOIN PARKING_SLOTS S ON B.SLOT_ID = S.SLOT_ID JOIN PARKING_LOTS P ON S.LOT_ID = P.LOT_ID WHERE P.OPERATOR_ID = ? AND B.START_TIME >=")) {
+        if (upper.includes("FROM BOOKINGS B JOIN USERS U ON B.CUSTOMER_ID = U.USER_ID JOIN PARKING_SLOTS S ON B.SLOT_ID = S.SLOT_ID JOIN PARKING_LOTS P ON S.LOT_ID = P.LOT_ID WHERE P.OPERATOR_ID = ? AND B.START_TIME >=")) {
             return [filterJoinedBookings(sql, [params[0]], { operatorId: Number(params[0]) }), []];
         }
-        if (upper.includes("FROM BOOKINGS B JOIN USERS U ON B.DRIVER_ID = U.USER_ID JOIN PARKING_SLOTS S ON B.SLOT_ID = S.SLOT_ID JOIN PARKING_LOTS P ON S.LOT_ID = P.LOT_ID WHERE B.START_TIME >=")) {
+        if (upper.includes("FROM BOOKINGS B JOIN USERS U ON B.CUSTOMER_ID = U.USER_ID JOIN PARKING_SLOTS S ON B.SLOT_ID = S.SLOT_ID JOIN PARKING_LOTS P ON S.LOT_ID = P.LOT_ID WHERE B.START_TIME >=")) {
             return [filterJoinedBookings(sql, [], {}), []];
         }
 
@@ -830,18 +830,18 @@ function createMockDb() {
         return true;
     }
 
-    function filterJoinedBookings(sql, params, { driverId = null, operatorId = null }) {
+    function filterJoinedBookings(sql, params, { customerId = null, operatorId = null }) {
         return state.bookings
             .map((b) => {
-                const u = state.users.find((x) => x.user_id === b.driver_id);
+                const u = state.users.find((x) => x.user_id === b.customer_id);
                 const s = state.parking_slots.find((x) => x.slot_id === b.slot_id);
                 const p = state.parking_lots.find((x) => x.lot_id === s.lot_id);
                 const op = p.operator_id ? state.users.find((x) => x.user_id === p.operator_id) : null;
                 return {
                     ...b,
-                    driver_name: u.full_name,
-                    driver_email: u.email,
-                    driver_phone: u.phone,
+                    customer_name: u.full_name,
+                    customer_email: u.email,
+                    customer_phone: u.phone,
                     slot_number: s.slot_number,
                     slot_type: b.booked_slot_type || s.slot_type,
                     current_slot_type: s.slot_type,
@@ -855,7 +855,7 @@ function createMockDb() {
                 };
             })
             .filter((row) => {
-                if (driverId && row.driver_id !== driverId) return false;
+                if (customerId && row.customer_id !== customerId) return false;
                 if (operatorId && row.operator_id !== operatorId) return false;
                 if (sql.includes("b.status = 'confirmed'") && row.status !== "confirmed") return false;
                 if (sql.includes("b.status = ?")) {

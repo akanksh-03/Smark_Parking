@@ -6,7 +6,7 @@ const { validatePasswordStrength } = require("../src/utils/validators");
 const KNOWN_DEMO_PASSWORDS = new Set([
     "Admin@1234",
     "Operator@1234",
-    "Driver@1234",
+    "Customer@1234",
     "password",
     "12345678",
     "Admin123"
@@ -36,12 +36,12 @@ function resolveSeedAccounts(env = process.env) {
             phone: "9000000002"
         },
         {
-            role: "driver",
-            full_name: "Demo Driver",
-            email: (env.SEED_DRIVER_EMAIL || "driver@smartparking.local").trim().toLowerCase(),
-            password: env.SEED_DRIVER_PASSWORD,
-            devFallback: "Driver@1234",
-            envVar: "SEED_DRIVER_PASSWORD",
+            role: "customer",
+            full_name: "Demo Customer",
+            email: (env.SEED_CUSTOMER_EMAIL || "customer@smartparking.local").trim().toLowerCase(),
+            password: env.SEED_CUSTOMER_PASSWORD,
+            devFallback: "Customer@1234",
+            envVar: "SEED_CUSTOMER_PASSWORD",
             phone: "9000000003"
         }
     ];

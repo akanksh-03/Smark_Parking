@@ -25,9 +25,9 @@
 
     <main class="container py-4 sp-container-booking">
         <div class="mb-4">
-            <span class="eyebrow">RESERVATION WIZARD</span>
+            <span class="eyebrow">BOOKING &amp; AVAILABILITY</span>
             <h1 class="h2 fw-bold mt-1 mb-1">Find &amp; Reserve Your Space</h1>
-            <p class="text-muted mb-0">Supports same-day, overnight, and multi-day bookings with live database availability.</p>
+            <p class="text-muted mb-0">Select a parking location and timeframe for real-time space availability across same-day, overnight, and multi-day stays.</p>
         </div>
 
         <div class="booking-steps mb-4" aria-label="Booking progress">
@@ -67,7 +67,7 @@
                     </div>
                 </div>
                 <div class="d-flex flex-wrap align-items-center gap-3 mt-3">
-                    <button type="submit" class="btn btn-primary px-4">Check Availability</button>
+                    <button type="submit" class="btn btn-primary px-4">Find Available Spaces</button>
                     <span id="availabilitySummary" class="small text-muted" aria-live="polite"></span>
                     <span class="small text-muted ms-auto">Billing rule: Rounded up per started hour (min. 1 hour).</span>
                 </div>
@@ -79,7 +79,7 @@
             <h2 class="h5 fw-bold mb-3">Parking Spaces</h2>
             <div id="slotResults" class="row g-3">
                 <div class="col-12">
-                    <div class="empty-state">Select a parking lot and visit window, then click Check Availability.</div>
+                    <div class="empty-state">Select a parking location and timeframe, then click Find Available Spaces.</div>
                 </div>
             </div>
         </section>
@@ -124,7 +124,7 @@
                 </div>
                 <div id="receiptDetails" class="row g-2 small mb-3"></div>
                 <div class="d-flex flex-wrap gap-2">
-                    <a href="my-bookings.html" class="btn btn-primary btn-sm">Go to My Bookings</a>
+                    <a href="my-bookings.html" class="btn btn-primary btn-sm">View My Bookings</a>
                     <button id="bookAnotherBtn" type="button" class="btn btn-outline-secondary btn-sm">Book Another Space</button>
                 </div>
             </div>
